@@ -53,6 +53,7 @@
 #include "ui/dialogs/CustomMessageBox.h"
 
 #include <QCheckBox>
+#include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDirListing>
@@ -60,6 +61,7 @@
 #include <QLayout>
 #include <QPushButton>
 #include <QScreen>
+#include <QSignalBlocker>
 #include <QTimer>
 #include <QValidator>
 #include <utility>
@@ -77,10 +79,16 @@
 NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
                                      const QString& url,
                                      const QMap<QString, QString>& extraInfo,
-                                     QWidget* parent)
-    : QDialog(parent), ui(new Ui::NewInstanceDialog), m_instIconKey("default")
+                                     QWidget* parent,
+                                     Workflow workflow)
+    : QDialog(parent), ui(new Ui::NewInstanceDialog), m_workflow(workflow), m_instIconKey("default")
 {
     ui->setupUi(this);
+
+    if (m_workflow != Workflow::Combined) {
+        setModal(false);
+        setWindowFlags(Qt::Widget);
+    }
 
     ui->instNameTextBox->installEventFilter(this);
 
@@ -107,13 +115,12 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
 
     // NOTE: m_buttons must be initialized before PageContainer, because it indirectly accesses m_buttons through setSuggestedPack! Do not
     // move this below.
-    m_buttons = new QDialogButtonBox(QDialogButtonBox::Help | QDialogButtonBox::Ok | QDialogButtonBox::Cancel);
+    m_buttons = new QDialogButtonBox(QDialogButtonBox::Help | QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
 
-    m_container = new PageContainer(this, {}, this);
+    m_container = new PageContainer(this, m_workflow == Workflow::Browse ? QStringLiteral("modrinth") : QString(), this);
     m_container->useSidebarStyle(false);
-    m_container->setSizePolicy(QSizePolicy::Policy::Preferred, QSizePolicy::Policy::Expanding);
+    m_container->setSizePolicy(QSizePolicy::Policy::Expanding, QSizePolicy::Policy::Expanding);
     m_container->layout()->setContentsMargins(0, 0, 0, 0);
-    ui->verticalLayout->insertWidget(2, m_container);
 
     m_copyTemplateDirCheckbox = new QCheckBox(this);
     m_copyTemplateDirCheckbox->setText(tr("Use instance template"));
@@ -145,23 +152,30 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
 #endif
     }
 
-    auto* checkboxButtonsContainer = new QVBoxLayout(this);
-    checkboxButtonsContainer->addWidget(m_copyTemplateDirCheckbox);
-    checkboxButtonsContainer->setAlignment(m_copyTemplateDirCheckbox, Qt::AlignRight);
+    setupWorkspace();
 
-    checkboxButtonsContainer->addWidget(m_buttons);
-    m_container->addButtons(checkboxButtonsContainer);
-
-    connect(m_container, &PageContainer::selectedPageChanged, this, [this](BasePage* /*previous*/, BasePage* /*selected*/) {
-        m_buttons->button(QDialogButtonBox::Ok)->setEnabled(m_creationTask && !instName().isEmpty());
-    });
+    connect(m_container, &PageContainer::selectedPageChanged, this, &NewInstanceDialog::selectedPageChanged);
 
     // Bonk Qt over its stupid head and make sure it understands which button is the default one...
     // See: https://stackoverflow.com/questions/24556831/qbuttonbox-set-default-button
     auto* okButton = m_buttons->button(QDialogButtonBox::Ok);
     okButton->setDefault(true);
     okButton->setAutoDefault(true);
-    okButton->setText(tr("OK"));
+    okButton->setObjectName("workflowPrimary");
+    switch (m_workflow) {
+        case Workflow::Combined:
+            okButton->setText(tr("OK"));
+            break;
+        case Workflow::Create:
+            okButton->setText(tr("Create instance"));
+            break;
+        case Workflow::Browse:
+            okButton->setText(tr("Install modpack"));
+            break;
+        case Workflow::Import:
+            okButton->setText(tr("Import instance"));
+            break;
+    }
     connect(okButton, &QPushButton::clicked, this, &NewInstanceDialog::accept);
 
     auto* cancelButton = m_buttons->button(QDialogButtonBox::Cancel);
@@ -184,31 +198,148 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
             if (page) {
                 m_searchTerm = "#" + packId;
                 page->setSearchTerm(m_searchTerm);
-                m_container->selectPage(page->id());
+                selectPage(page->id());
             }
-        } else {
-            m_container->selectPage("import");
-            m_importPage->setUrl(url);
+        } else if (m_importPage) {
+            selectPage("import");
             m_importPage->setExtraInfo(extraInfo);
+            m_importPage->setUrl(url);
         }
     }
 
     updateDialogState();
 
-    if (APPLICATION->settings()->get("NewInstanceGeometry").isValid()) {
-        restoreGeometry(QByteArray::fromBase64(APPLICATION->settings()->get("NewInstanceGeometry").toString().toUtf8()));
-    } else {
-        auto* screen = parent->screen();
-        auto geometry = screen->availableSize();
-        resize(width(), qMin(geometry.height() - 50, 710));
+    if (m_workflow == Workflow::Combined) {
+        const QByteArray savedGeometry = QByteArray::fromBase64(APPLICATION->settings()->get("NewInstanceGeometry").toString().toUtf8());
+        if (!restoreGeometry(savedGeometry) && screen()) {
+            resize(size().boundedTo(screen()->availableGeometry().size() - QSize(40, 50)));
+        }
+    }
+}
+
+void NewInstanceDialog::setupWorkspace()
+{
+    ui->verticalLayout->removeWidget(ui->instanceDetailsPanel);
+    ui->detailsLayout->setAlignment(ui->iconButton, Qt::AlignLeading);
+    ui->detailsLayout->addSpacing(5);
+    ui->detailsLayout->addWidget(m_copyTemplateDirCheckbox);
+    ui->detailsLayout->addStretch(1);
+    ui->instanceDetailsPanel->setMinimumWidth(200);
+    ui->instanceDetailsPanel->setMaximumWidth(290);
+
+    ui->verticalLayout->setContentsMargins(22, 14, 22, 16);
+    ui->verticalLayout->setSpacing(14);
+    ui->detailsLayout->setContentsMargins(17, 15, 17, 15);
+
+    auto* heading = new QLabel(dialogTitle(), this);
+    heading->setObjectName("instanceWorkflowTitle");
+    ui->verticalLayout->addWidget(heading);
+
+    if (m_workflow != Workflow::Combined) {
+        QString description;
+        switch (m_workflow) {
+            case Workflow::Create:
+                description = tr("Choose a Minecraft version and an optional mod loader.");
+                break;
+            case Workflow::Browse:
+                description = tr("Search a provider’s catalog and pick a modpack version.");
+                break;
+            case Workflow::Import:
+                description = tr("Bring an existing instance or modpack into your library.");
+                break;
+            case Workflow::Combined:
+                break;
+        }
+        auto* subtitle = new QLabel(description, this);
+        subtitle->setObjectName("instanceWorkflowSubtitle");
+        subtitle->setWordWrap(true);
+        ui->verticalLayout->addWidget(subtitle);
+        m_container->hidePageList();
+        m_container->hidePageHeader();
     }
 
-    connect(m_container, &PageContainer::selectedPageChanged, this, &NewInstanceDialog::selectedPageChanged);
+    auto* body = new QHBoxLayout;
+    body->setSpacing(15);
+    auto* content = new QVBoxLayout;
+    content->setSpacing(8);
+
+    if (m_workflow == Workflow::Browse || m_workflow == Workflow::Import) {
+        auto* sources = new QHBoxLayout;
+        m_sourcePicker = new QComboBox(this);
+        auto* label = new QLabel(m_workflow == Workflow::Browse ? tr("&Provider") : tr("&Source"), this);
+        label->setBuddy(m_sourcePicker);
+        sources->addWidget(label);
+        sources->addWidget(m_sourcePicker);
+        sources->addStretch();
+        content->addLayout(sources);
+        for (auto* page : m_container->getPages()) {
+            if (page->shouldDisplay()) {
+                m_sourcePicker->addItem(page->displayName(), page->id());
+            }
+        }
+        if (const auto* current = m_container->selectedPage()) {
+            m_sourcePicker->setCurrentIndex(m_sourcePicker->findData(current->id()));
+        }
+        connect(m_sourcePicker, &QComboBox::currentIndexChanged, this, [this] {
+            m_container->selectPage(m_sourcePicker->currentData().toString());
+        });
+    }
+
+    content->addWidget(m_container, 1);
+    body->addLayout(content, 4);
+    body->addWidget(ui->instanceDetailsPanel, 1);
+    ui->verticalLayout->addLayout(body, 1);
+    ui->verticalLayout->addWidget(m_buttons);
+
+    setStyleSheet(R"(
+        QLabel#instanceWorkflowTitle { font-size: 29px; font-weight: 700; }
+        QLabel#instanceWorkflowSubtitle { color: palette(placeholder-text); font-size: 13px; }
+        QWidget#instanceDetailsPanel {
+            background: palette(alternate-base);
+            border: 1px solid palette(mid);
+            border-radius: 12px;
+        }
+        QWidget#instanceDetailsPanel QLabel { background: transparent; }
+        QLabel#detailsHeading { font-size: 15px; font-weight: 700; }
+        QWidget#instanceDetailsPanel QLineEdit,
+        QWidget#instanceDetailsPanel QComboBox { min-height: 27px; }
+        QToolButton#iconButton {
+            background: palette(base);
+            border: 1px solid palette(mid);
+            border-radius: 8px;
+            padding: 4px;
+        }
+        QToolButton#iconButton:hover { border-color: palette(highlight); }
+        QDialogButtonBox QPushButton { min-height: 25px; padding: 4px 12px; }
+        QPushButton#workflowPrimary {
+            background: palette(highlight);
+            color: palette(highlighted-text);
+            border: 1px solid palette(highlight);
+            border-radius: 7px;
+            font-weight: 700;
+        }
+        QPushButton#workflowPrimary:disabled {
+            background: palette(button);
+            color: palette(placeholder-text);
+            border-color: palette(mid);
+        }
+    )");
+}
+
+void NewInstanceDialog::selectPage(const QString& pageId)
+{
+    m_container->selectPage(pageId);
+    if (m_sourcePicker) {
+        if (auto* current = m_container->selectedPage()) {
+            const QSignalBlocker blocker(m_sourcePicker);
+            m_sourcePicker->setCurrentIndex(m_sourcePicker->findData(current->id()));
+        }
+    }
 }
 
 void NewInstanceDialog::reject()
 {
-    APPLICATION->settings()->set("NewInstanceGeometry", QString::fromUtf8(saveGeometry().toBase64()));
+    saveDialogGeometry();
 
     // This is just so that the pages get the close() call and can react to it, if needed.
     m_container->prepareToClose();
@@ -218,6 +349,10 @@ void NewInstanceDialog::reject()
 
 void NewInstanceDialog::accept()
 {
+    if (!m_creationTask || instName().isEmpty()) {
+        return;
+    }
+
     auto chosenDir = instDir();
     if (!QDir(chosenDir).exists()) {
         CustomMessageBox::selectable(
@@ -229,11 +364,12 @@ void NewInstanceDialog::accept()
         return;
     }
 
-    APPLICATION->settings()->set("NewInstanceGeometry", QString::fromUtf8(saveGeometry().toBase64()));
-    importIconNow();
-
     // This is just so that the pages get the close() call and can react to it, if needed.
-    m_container->prepareToClose();
+    if (!m_container->prepareToClose()) {
+        return;
+    }
+    saveDialogGeometry();
+    importIconNow();
 
     QDialog::accept();
 }
@@ -242,17 +378,29 @@ QList<BasePage*> NewInstanceDialog::getPages()
 {
     QList<BasePage*> pages;
 
-    m_importPage = new ImportPage(this);
-
-    pages.append(new CustomPage(this));
-    pages.append(m_importPage);
+    if (m_workflow == Workflow::Create || m_workflow == Workflow::Combined) {
+        pages.append(new CustomPage(this));
+    }
+    if (m_workflow == Workflow::Import || m_workflow == Workflow::Combined) {
+        m_importPage = new ImportPage(this);
+        pages.append(m_importPage);
+    }
+    if (m_workflow == Workflow::Create) {
+        return pages;
+    }
+    if (m_workflow == Workflow::Import) {
+        pages.append(new FTBImportAPP::ImportFTBPage(this));
+        return pages;
+    }
     pages.append(new AtlPage(this));
     if (APPLICATION->capabilities() & Application::SupportsFlame) {
         pages.append(new FlamePage(this));
     }
     pages.append(new FtbPage(this));
     pages.append(new LegacyFTB::Page(this));
-    pages.append(new FTBImportAPP::ImportFTBPage(this));
+    if (m_workflow == Workflow::Combined) {
+        pages.append(new FTBImportAPP::ImportFTBPage(this));
+    }
     pages.append(new ModrinthPage(this));
     pages.append(new TechnicPage(this));
 
@@ -261,7 +409,14 @@ QList<BasePage*> NewInstanceDialog::getPages()
 
 QString NewInstanceDialog::dialogTitle()
 {
-    return tr("New Instance");
+    switch (m_workflow) {
+        case Workflow::Browse:
+            return tr("Browse modpacks");
+        case Workflow::Import:
+            return tr("Import instance");
+        default:
+            return tr("New instance");
+    }
 }
 
 NewInstanceDialog::~NewInstanceDialog()
@@ -368,8 +523,11 @@ void NewInstanceDialog::setSuggestedIcon(const QString& key)
 InstanceTask* NewInstanceDialog::extractTask()
 {
     InstanceTask* extracted = m_creationTask.release();
+    if (!extracted) {
+        return nullptr;
+    }
 
-    extracted->setName(ui->instNameTextBox->text().trimmed());
+    extracted->setName(instName());
     extracted->setOriginalName(m_suggestedName.trimmed(), m_importVersion);
 
     extracted->setGroup(instGroup());
@@ -446,7 +604,13 @@ void NewInstanceDialog::importIconNow()
         m_instIconKey = m_importIconName.mid(0, m_importIconName.lastIndexOf('.'));
         m_importIcon = false;
     }
-    APPLICATION->settings()->set("NewInstanceGeometry", QString::fromUtf8(saveGeometry().toBase64()));
+}
+
+void NewInstanceDialog::saveDialogGeometry()
+{
+    if (m_workflow == Workflow::Combined) {
+        APPLICATION->settings()->set("NewInstanceGeometry", QString::fromUtf8(saveGeometry().toBase64()));
+    }
 }
 
 bool NewInstanceDialog::eventFilter(QObject* watched, QEvent* event)
@@ -460,6 +624,7 @@ bool NewInstanceDialog::eventFilter(QObject* watched, QEvent* event)
 
 void NewInstanceDialog::selectedPageChanged(BasePage* previous, BasePage* selected)
 {
+    setSuggestedPack();
     auto* prevPage = dynamic_cast<ModpackProviderBasePage*>(previous);
     if (prevPage) {
         m_searchTerm = prevPage->getSerachTerm();

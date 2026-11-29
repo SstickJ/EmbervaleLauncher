@@ -31,6 +31,9 @@
    </property>
    <item>
     <widget class="QScrollArea" name="scrollArea">
+     <property name="frameShape">
+      <enum>QFrame::Shape::NoFrame</enum>
+     </property>
      <property name="horizontalScrollBarPolicy">
       <enum>Qt::ScrollBarPolicy::ScrollBarAsNeeded</enum>
      </property>
@@ -47,23 +50,37 @@
        </rect>
       </property>
       <layout class="QVBoxLayout" name="verticalLayout_8">
+       <property name="spacing">
+        <number>14</number>
+       </property>
        <item>
         <widget class="QGroupBox" name="userInterfaceBox">
          <property name="enabled">
           <bool>true</bool>
          </property>
          <property name="title">
-          <string>User Interface</string>
+          <string>Library behavior</string>
          </property>
-         <layout class="QVBoxLayout" name="verticalLayout_2">
-          <item>
+         <layout class="QGridLayout" name="libraryBehaviorLayout" columnstretch="1,1">
+          <property name="horizontalSpacing">
+           <number>22</number>
+          </property>
+          <property name="verticalSpacing">
+           <number>8</number>
+          </property>
+          <item row="0" column="0">
            <widget class="QLabel" name="instanceSortingLabel">
+            <property name="font">
+             <font>
+              <bold>true</bold>
+             </font>
+            </property>
             <property name="text">
-             <string>Instance Sorting</string>
+             <string>Sort instances</string>
             </property>
            </widget>
           </item>
-          <item>
+          <item row="1" column="0">
            <widget class="QRadioButton" name="sortByNameBtn">
             <property name="text">
              <string>By &amp;name</string>
@@ -73,7 +90,7 @@
             </attribute>
            </widget>
           </item>
-          <item>
+          <item row="2" column="0">
            <widget class="QRadioButton" name="sortLastLaunchedBtn">
             <property name="text">
              <string>&amp;By last launched</string>
@@ -83,7 +100,7 @@
             </attribute>
            </widget>
           </item>
-          <item>
+          <item row="3" column="0">
            <widget class="QRadioButton" name="sortByPlaytimeBtn">
             <property name="text">
              <string>By total time &amp;played</string>
@@ -93,30 +110,19 @@
             </attribute>
            </widget>
           </item>
-          <item>
-           <spacer name="verticalSpacer">
-            <property name="orientation">
-             <enum>Qt::Orientation::Vertical</enum>
-            </property>
-            <property name="sizeType">
-             <enum>QSizePolicy::Policy::Fixed</enum>
-            </property>
-            <property name="sizeHint" stdset="0">
-             <size>
-              <width>0</width>
-              <height>6</height>
-             </size>
-            </property>
-           </spacer>
-          </item>
-          <item>
+          <item row="0" column="1">
            <widget class="QLabel" name="renamingBehaviorLabel">
+            <property name="font">
+             <font>
+              <bold>true</bold>
+             </font>
+            </property>
             <property name="text">
-             <string>Instance Renaming</string>
+             <string>When an instance is renamed</string>
             </property>
            </widget>
           </item>
-          <item>
+          <item row="1" column="1">
            <widget class="QRadioButton" name="askToRenameDirBtn">
             <property name="text">
              <string>Ask what to do</string>
@@ -126,7 +132,7 @@
             </attribute>
            </widget>
           </item>
-          <item>
+          <item row="2" column="1">
            <widget class="QRadioButton" name="alwaysRenameDirBtn">
             <property name="text">
              <string>Always rename the folder</string>
@@ -136,7 +142,7 @@
             </attribute>
            </widget>
           </item>
-          <item>
+          <item row="3" column="1">
            <widget class="QRadioButton" name="neverRenameDirBtn">
             <property name="text">
              <string>Never rename the folder</string>
@@ -146,7 +152,7 @@
             </attribute>
            </widget>
           </item>
-          <item>
+          <item row="4" column="0" colspan="2">
            <spacer name="verticalSpacer_2">
             <property name="orientation">
              <enum>Qt::Orientation::Vertical</enum>
@@ -162,23 +168,23 @@
             </property>
            </spacer>
           </item>
-          <item>
+          <item row="5" column="0">
            <widget class="QCheckBox" name="preferMenuBarCheckBox">
             <property name="toolTip">
              <string>The menubar is more friendly for keyboard-driven interaction.</string>
             </property>
             <property name="text">
-             <string>&amp;Replace toolbar with menubar</string>
+             <string>Show &amp;menu bar</string>
             </property>
            </widget>
           </item>
-          <item>
+          <item row="5" column="1">
            <widget class="QCheckBox" name="editInstanceOnDoubleClick">
             <property name="toolTip">
-             <string>Opens the edit instance window on double-clicking an instance instead of running the instance.</string>
+             <string>Double-clicking an instance opens its details.</string>
             </property>
             <property name="text">
-             <string>&amp;Open Edit window on instance double-click</string>
+             <string>&amp;Edit instances on double-click</string>
             </property>
            </widget>
           </item>

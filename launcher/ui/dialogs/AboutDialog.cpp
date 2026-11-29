@@ -114,8 +114,9 @@ AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent), ui(new Ui::AboutDia
     else
         ui->channelLabel->setVisible(false);
 
-    QString urlText("<html><head/><body><p><a href=\"%1\">%1</a></p></body></html>");
-    ui->urlLabel->setText(urlText.arg(BuildConfig.LAUNCHER_GIT));
+    ui->urlLabel->setText(
+        tr("<a href=\"%1\">Embervale on GitHub</a> · Based on <a href=\"%2\">Prism Launcher</a>")
+            .arg(BuildConfig.LAUNCHER_GIT.toHtmlEscaped(), "https://github.com/PrismLauncher/PrismLauncher"));
 
     ui->copyLabel->setText(BuildConfig.LAUNCHER_COPYRIGHT);
 

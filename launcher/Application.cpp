@@ -77,7 +77,6 @@
 
 #include "ui/dialogs/CustomMessageBox.h"
 
-#include "ui/pagedialog/PageDialog.h"
 
 #include "ui/themes/ThemeManager.h"
 
@@ -1264,27 +1263,11 @@ bool Application::createSetupWizard()
     bool themeInterventionRequired = !validWidgets || !validIcons;
     bool wizardRequired = javaRequired || languageRequired || pasteInterventionRequired || themeInterventionRequired || askjava || login;
     if (wizardRequired) {
-        const bool darkMode = QGuiApplication::styleHints()->colorScheme() == Qt::ColorScheme::Dark;
-        // set default theme after going into theme wizard
         if (!validIcons) {
-            QString defaultIconTheme;
-            if (QApplication::style()->name() == "breeze") {
-                defaultIconTheme = darkMode ? "breeze_dark" : "breeze_light";
-            } else {
-                defaultIconTheme = darkMode ? "flat_white" : "flat";
-            }
-
-            settings()->set("IconTheme", defaultIconTheme);
+            settings()->set("IconTheme", "flat_white");
         }
         if (!validWidgets) {
-#if defined(Q_OS_LINUX)
-            const QString style = "system";
-#else
-            const QString style = darkMode ? QStringLiteral("dark") : QStringLiteral("bright");
-
-#endif
-
-            settings()->set("ApplicationTheme", style);
+            settings()->set("ApplicationTheme", "embervale");
         }
 
         m_themeManager->applyCurrentlySelectedTheme(true);
@@ -1675,19 +1658,15 @@ void Application::controllerFinished()
     }
 }
 
-void Application::ShowGlobalSettings(class QWidget* parent, QString openPage)
+void Application::ShowGlobalSettings(class QWidget*, QString openPage)
 {
     if (!m_globalSettingsProvider) {
         return;
     }
     m_globalSettingsProvider->setDialogTitle(tr("Settings"));
     emit globalSettingsAboutToOpen();
-    {
-        SettingsObject::Lock lock(APPLICATION->settings());
-        PageDialog dlg(m_globalSettingsProvider.get(), std::move(openPage), parent);
-        connect(&dlg, &PageDialog::applied, this, &Application::globalSettingsApplied);
-        dlg.exec();
-    }
+    auto* host = m_mainWindow ? m_mainWindow : showMainWindow();
+    host->showSettingsWorkspace(m_globalSettingsProvider.get(), openPage);
 }
 
 MainWindow* Application::showMainWindow(bool minimized)
@@ -1708,8 +1687,8 @@ MainWindow* Application::showMainWindow(bool minimized)
         }
 
         m_mainWindow->checkInstancePathForProblems();
-        connect(this, &Application::updateAllowedChanged, m_mainWindow, &MainWindow::updatesAllowedChanged);
         connect(m_mainWindow, &MainWindow::isClosing, this, [this] {
+            m_viewLogWindow = nullptr;
             m_mainWindow = nullptr;
             on_windowClose();
         });
@@ -1720,19 +1699,16 @@ MainWindow* Application::showMainWindow(bool minimized)
 
 ViewLogWindow* Application::showLogWindow()
 {
-    if (m_viewLogWindow) {
-        m_viewLogWindow->setWindowState(m_viewLogWindow->windowState() & ~Qt::WindowMinimized);
-        m_viewLogWindow->raise();
-        m_viewLogWindow->activateWindow();
-    } else {
-        m_viewLogWindow = new ViewLogWindow();
-        connect(m_viewLogWindow, &ViewLogWindow::isClosing, this, [this] {
+    auto* host = m_mainWindow ? m_mainWindow : showMainWindow();
+    if (!m_viewLogWindow) {
+        auto* logs = new ViewLogWindow(host);
+        m_viewLogWindow = logs;
+        connect(logs, &ViewLogWindow::isClosing, this, [this, host, logs] {
+            host->removeWorkspace(logs);
             m_viewLogWindow = nullptr;
-            on_windowClose();
         });
-        m_openWindows++;
     }
-    return m_viewLogWindow;
+    return host->showLogWorkspace(m_viewLogWindow) ? m_viewLogWindow : nullptr;
 }
 
 InstanceWindow* Application::showInstanceWindow(MinecraftInstance* instance, const QString& page)
@@ -1740,10 +1716,40 @@ InstanceWindow* Application::showInstanceWindow(MinecraftInstance* instance, con
     if (!instance) {
         return nullptr;
     }
-    auto id = instance->id();
     auto* window = instance->window();
 
-    if (window != nullptr) {
+    if (!window) {
+        auto* host = m_mainWindow;
+        window = new InstanceWindow(instance, host, host != nullptr);
+        if (!host) {
+            m_openWindows++;
+        }
+        connect(window, &InstanceWindow::isClosing, this, [this, instance, host, window] {
+            instance->setWindow(nullptr);
+            if (instance->launchController() != nullptr) {
+                instance->launchController()->setParentWidget(m_mainWindow);
+            }
+            if (host) {
+                host->removeWorkspace(window);
+            } else {
+                on_windowClose();
+            }
+        });
+        instance->setWindow(window);
+    }
+
+    if (!page.isEmpty()) {
+        window->selectPage(page);
+    }
+
+    if (window->isEmbedded()) {
+        if (!m_mainWindow || !m_mainWindow->showInstanceWorkspace(window)) {
+            return nullptr;
+        }
+        if (m_mainWindow->isMinimized()) {
+            showMainWindow();
+        }
+    } else {
 // If the window is minimized, activate and bring it up
 #ifdef Q_OS_MACOS
         if (window->isMinimized()) {
@@ -1757,21 +1763,6 @@ InstanceWindow* Application::showInstanceWindow(MinecraftInstance* instance, con
 
         window->raise();
         window->activateWindow();
-    } else {
-        window = new InstanceWindow(instance);
-        m_openWindows++;
-        connect(window, &InstanceWindow::isClosing, this, [this, instance] {
-            instance->setWindow(nullptr);
-            if (instance->launchController() != nullptr) {
-                instance->launchController()->setParentWidget(m_mainWindow);
-            }
-            on_windowClose();
-        });
-        instance->setWindow(window);
-    }
-
-    if (!page.isEmpty()) {
-        window->selectPage(page);
     }
     if (instance->launchController() != nullptr) {
         instance->launchController()->setParentWidget(window);

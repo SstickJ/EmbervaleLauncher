@@ -91,6 +91,7 @@ class PageContainer : public QWidget, public BasePageContainer {
     void changeEvent(QEvent*) override;
 
     void hidePageList() { m_pageList->hide(); }
+    void hidePageHeader();
 
    private:
     void createUI();

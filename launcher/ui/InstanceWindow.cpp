@@ -38,19 +38,23 @@
 #include "Application.h"
 
 #include <QCloseEvent>
+#include <QHideEvent>
 #include <QHBoxLayout>
+#include <QMenu>
 #include <QMessageBox>
 #include <QPushButton>
 #include <QScrollBar>
+#include <QShowEvent>
 #include <QTimer>
 
-#include "ui/widgets/PageContainer.h"
+#include "ui/widgets/EmbervaleSettings.h"
 
 #include "InstancePageProvider.h"
 
 #include "icons/IconList.h"
 
-InstanceWindow::InstanceWindow(MinecraftInstance* instance, QWidget* parent) : QMainWindow(parent), m_instance(instance)
+InstanceWindow::InstanceWindow(MinecraftInstance* instance, QWidget* parent, bool embedded)
+    : QMainWindow(parent, embedded ? Qt::Widget : Qt::Window), m_instance(instance), m_embedded(embedded)
 {
     setAttribute(Qt::WA_DeleteOnClose);
 
@@ -65,28 +69,32 @@ InstanceWindow::InstanceWindow(MinecraftInstance* instance, QWidget* parent) : Q
 
     // Add page container
     {
-        auto provider = std::make_shared<InstancePageProvider>(m_instance);
-        m_container = new PageContainer(provider.get(), "console", this);
+        InstancePageProvider provider(m_instance);
+        m_container = new EmbervaleSettings(&provider, embedded ? "version" : "console", EmbervaleSettings::Mode::Instance, this);
+        m_container->setTitle(m_instance->name());
         m_container->setParentContainer(this);
+        if (embedded) {
+            m_container->setPageActive(false);
+        }
         setCentralWidget(m_container);
         setContentsMargins(0, 0, 0, 0);
     }
 
     // Add custom buttons to the page container layout.
     {
-        auto horizontalLayout = new QHBoxLayout(this);
+        auto horizontalLayout = new QHBoxLayout();
         horizontalLayout->setObjectName(QStringLiteral("horizontalLayout"));
-        horizontalLayout->setContentsMargins(0, 0, 6, 6);
 
         auto btnHelp = new QPushButton(this);
         btnHelp->setText(tr("Help"));
         horizontalLayout->addWidget(btnHelp);
-        connect(btnHelp, &QPushButton::clicked, m_container, &PageContainer::help);
+        connect(btnHelp, &QPushButton::clicked, m_container, &EmbervaleSettings::help);
 
         auto spacer = new QSpacerItem(40, 20, QSizePolicy::Expanding, QSizePolicy::Minimum);
         horizontalLayout->addSpacerItem(spacer);
 
         m_launchButton = new QToolButton(this);
+        m_launchButton->setObjectName("settingsLaunch");
         m_launchButton->setText(tr("&Launch"));
         m_launchButton->setToolTip(tr("Launch the instance"));
         m_launchButton->setPopupMode(QToolButton::MenuButtonPopup);
@@ -112,9 +120,15 @@ InstanceWindow::InstanceWindow(MinecraftInstance* instance, QWidget* parent) : Q
         updateButtons();
 
         m_closeButton = new QPushButton(this);
-        m_closeButton->setText(tr("Close"));
+        m_closeButton->setText(embedded ? tr("Back to library") : tr("Close"));
         horizontalLayout->addWidget(m_closeButton);
-        connect(m_closeButton, &QPushButton::clicked, this, &QMainWindow::close);
+        connect(m_closeButton, &QPushButton::clicked, this, [this] {
+            if (!m_embedded) {
+                close();
+            } else if (m_container->saveAll()) {
+                emit backRequested();
+            }
+        });
 
         m_container->addButtons(horizontalLayout);
 
@@ -123,7 +137,7 @@ InstanceWindow::InstanceWindow(MinecraftInstance* instance, QWidget* parent) : Q
     }
 
     // restore window state
-    {
+    if (!embedded) {
         auto base64State = APPLICATION->settings()->get("ConsoleWindowState").toString().toUtf8();
         restoreState(QByteArray::fromBase64(base64State));
         auto base64Geometry = APPLICATION->settings()->get("ConsoleWindowGeometry").toString().toUtf8();
@@ -148,7 +162,9 @@ InstanceWindow::InstanceWindow(MinecraftInstance* instance, QWidget* parent) : Q
         static_cast<ManagedPackPage*>(m_container->getPage("managed_pack"))->setInstanceWindow(this);
     }
 
-    show();
+    if (!embedded) {
+        show();
+    }
 }
 
 void InstanceWindow::on_instanceStatusChanged(BaseInstance::Status, BaseInstance::Status newStatus)
@@ -163,6 +179,7 @@ void InstanceWindow::updateButtons()
 {
     const bool running = m_instance->isRunning();
 
+    m_container->setTitle(m_instance->name());
     m_launchButton->setVisible(!running);
     m_restartButton->setVisible(running);
 
@@ -212,19 +229,33 @@ void InstanceWindow::restartInstance()
 
 void InstanceWindow::closeEvent(QCloseEvent* event)
 {
-    bool proceed = true;
-    if (!m_doNotSave) {
-        proceed &= m_container->prepareToClose();
-    }
-
-    if (!proceed) {
+    if (!m_doNotSave && !m_container->prepareToClose()) {
+        event->ignore();
         return;
     }
-
-    APPLICATION->settings()->set("ConsoleWindowState", QString::fromUtf8(saveState().toBase64()));
-    APPLICATION->settings()->set("ConsoleWindowGeometry", QString::fromUtf8(saveGeometry().toBase64()));
+    m_container->setPageActive(false);
+    if (!m_embedded) {
+        APPLICATION->settings()->set("ConsoleWindowState", QString::fromUtf8(saveState().toBase64()));
+        APPLICATION->settings()->set("ConsoleWindowGeometry", QString::fromUtf8(saveGeometry().toBase64()));
+    }
     emit isClosing();
     event->accept();
+}
+
+void InstanceWindow::showEvent(QShowEvent* event)
+{
+    QMainWindow::showEvent(event);
+    if (m_embedded) {
+        m_container->setPageActive(true);
+    }
+}
+
+void InstanceWindow::hideEvent(QHideEvent* event)
+{
+    if (m_embedded) {
+        m_container->setPageActive(false);
+    }
+    QMainWindow::hideEvent(event);
 }
 
 bool InstanceWindow::saveAll()
@@ -254,9 +285,5 @@ BasePage* InstanceWindow::selectedPage() const
 
 bool InstanceWindow::requestClose()
 {
-    if (m_container->prepareToClose()) {
-        close();
-        return true;
-    }
-    return false;
+    return close();
 }

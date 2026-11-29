@@ -23,12 +23,15 @@ class InstanceProxyModel : public QSortFilterProxyModel {
 
    public:
     InstanceProxyModel(QObject* parent = 0);
+    void setSearchText(const QString& text);
 
    protected:
     QVariant data(const QModelIndex& index, int role) const override;
+    bool filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const override;
     bool lessThan(const QModelIndex& left, const QModelIndex& right) const override;
     bool subSortLessThan(const QModelIndex& left, const QModelIndex& right) const;
 
    private:
     QCollator m_naturalSort;
+    QString m_searchText;
 };

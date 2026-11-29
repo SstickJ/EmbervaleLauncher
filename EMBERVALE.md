@@ -1,0 +1,51 @@
+# Embervale Launcher
+
+Embervale is an independent Minecraft Java Edition launcher based on Prism Launcher. **New instance**, **Browse modpacks**, and **Import instance** each have their own page. The same window also contains the library, launcher settings, instance management, logs, and release notes. Search filters the library by instance name or group.
+
+## Run on Windows
+
+Download the portable Windows x64 ZIP from Releases. Extract the whole ZIP into a writable folder and open `embervalelauncher.exe`. Keep `portable.txt` and the bundled files alongside the executable. Portable mode stores launcher data in that folder. [Embervale releases](https://github.com/SstickJ/EmbervaleLauncher/releases)
+
+Open **News & updates** to read release notes and check the installed version against the latest Embervale release. Use the download button to get the new ZIP.
+
+## Online services
+
+Microsoft sign-in and CurseForge catalog access require your own compatible Microsoft application client ID and CurseForge API key. Enter them under **Settings → Connections → Services**, then restart Embervale. You can also supply `Launcher_MSA_CLIENT_ID` and `Launcher_CURSEFORGE_API_KEY` at CMake configure time.
+
+The `Launcher_IMGUR_CLIENT_ID` CMake option enables Imgur screenshot uploads with your own client ID. Modrinth browsing uses Prism’s existing integration. For a shared CurseForge profile, use the exported ZIP through **Import instance**.
+
+To move an existing instance from Prism Launcher, export it as a ZIP in Prism and open that archive with **Import instance** in Embervale.
+
+## Build on Windows
+
+Install Git for Windows, Visual Studio 2022 Build Tools with the C++ workload and Windows SDK, a 64-bit Temurin 17 JDK, CMake 3.28 or newer, Ninja, and Qt 6.11 for MSVC 2022 x64 with Qt Network Authorization, Qt Image Formats, and Qt SVG. For a Git checkout, run `git submodule update --init --recursive` first. A complete source archive already includes the submodule files.
+
+From an x64 Visual Studio Developer PowerShell in the source folder, adjust the Qt directory to match your installation and run the following commands.
+
+```powershell
+cmake --preset default -D CMAKE_PREFIX_PATH="C:/Qt/6.11.2/msvc2022_64" -D VCPKG_TARGET_TRIPLET=x64-windows -D VCPKG_HOST_TRIPLET=x64-windows -D ENABLE_LTO=OFF
+cmake --build --preset default --config Release
+cmake --install build --config Release --prefix "$PWD/portable"
+cmake --install build --config Release --prefix "$PWD/portable" --component portable
+```
+
+Open `portable/embervalelauncher.exe`. See the upstream build guide for dependency setup on other toolchains and operating systems. [Prism Launcher build guide](https://prismlauncher.org/wiki/development/build-instructions/)
+
+To build with MSYS2 CLANG64, install Qt and the dependencies from the build guide in CLANG64. Then use the following commands in place of the Visual Studio preset.
+
+```bash
+cmake -S . -B build -G Ninja -D CMAKE_BUILD_TYPE=Release \
+  -D CMAKE_C_COMPILER=clang -D CMAKE_CXX_COMPILER=clang++ \
+  -D CMAKE_RC_COMPILER=llvm-windres -D ENABLE_LTO=OFF
+cmake --build build
+cmake --install build --prefix portable
+cmake --install build --prefix portable --component portable
+```
+
+## Credits
+
+Embervale builds on work by the Prism Launcher, PolyMC, and MultiMC contributors. The launcher code is distributed under GPL-3.0-only. See [LICENSE](LICENSE) and [COPYING.md](COPYING.md) for license details and attribution. [Upstream Prism Launcher source](https://github.com/PrismLauncher/PrismLauncher/tree/88c670d143435007d1757436d38e393d063bc82b)
+
+The library banner in `launcher/resources/backgrounds/embervale.png` was made with the built-in OpenAI ImageGen tool using this prompt.
+
+> Use case: stylized-concept. Create a panoramic 3:1 original voxel fantasy landscape as a background for a desktop Minecraft launcher. Luminous amber sunset over an immense misty canyon with block-built basalt cliffs, spruce silhouettes and layered mountains. Densest detail and glowing sky entirely on the right-hand half, with the left almost black eggplant purple, spacious, subdued, and readable under an overlay. Cinematic wide shot with immersive perspective, rich burgundy, dark violet, muted orange, carefully sculpted block geometry. No words, logos, UI, watermarks, characters or recognizable game assets.

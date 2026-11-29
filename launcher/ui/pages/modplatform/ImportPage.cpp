@@ -36,15 +36,20 @@
 
 #include "ImportPage.h"
 
+#include "ui/dialogs/CustomMessageBox.h"
 #include "ui/dialogs/ProgressDialog.h"
+
 #include "ui_ImportPage.h"
 
+#include <QDragEnterEvent>
+#include <QDropEvent>
 #include <QFileDialog>
+#include <QMimeData>
 #include <QMimeDatabase>
+#include <QSignalBlocker>
 #include <QValidator>
 #include <utility>
 
-#include "ui/dialogs/CustomMessageBox.h"
 #include "ui/dialogs/NewInstanceDialog.h"
 
 #include "modplatform/flame/FlameAPI.h"
@@ -54,16 +59,29 @@
 #include "InstanceImportTask.h"
 #include "net/NetJob.h"
 
+namespace {
+bool isArchiveDrop(const QMimeData* data)
+{
+    const auto urls = data->urls();
+    if (urls.size() != 1 || !urls.first().isLocalFile()) {
+        return false;
+    }
+    const auto suffix = QFileInfo(urls.first().toLocalFile()).suffix().toLower();
+    return suffix == "zip" || suffix == "mrpack";
+}
+}
+
 class UrlValidator : public QValidator {
    public:
     using QValidator::QValidator;
 
-    State validate(QString& in, [[maybe_unused]] int& pos) const
+    State validate(QString& in, [[maybe_unused]] int& pos) const override
     {
-        const QUrl url(in);
+        const auto input = in.trimmed();
+        const QUrl url(input);
         if (url.isValid() && !url.isRelative() && !url.isEmpty()) {
             return Acceptable;
-        } else if (QFile::exists(in)) {
+        } else if (QFile::exists(input)) {
             return Acceptable;
         } else {
             return Intermediate;
@@ -74,12 +92,25 @@ class UrlValidator : public QValidator {
 ImportPage::ImportPage(NewInstanceDialog* dialog, QWidget* parent) : QWidget(parent), ui(new Ui::ImportPage), dialog(dialog)
 {
     ui->setupUi(this);
+    ui->archiveIcon->setPixmap(QIcon::fromTheme("viewfolder").pixmap(36, 36));
+    setStyleSheet(R"(
+        QFrame#importDropPanel {
+            background: palette(alternate-base);
+            border: 1px dashed palette(mid);
+            border-radius: 12px;
+        }
+        QFrame#importDropPanel QLabel { background: transparent; }
+        QLabel#archiveTitle { font-size: 18px; font-weight: 700; }
+        QLabel#archiveFormats, QLabel#supportedLaunchers, QLabel#sourceStatus { color: palette(placeholder-text); }
+        QLineEdit#modpackEdit { min-height: 30px; }
+    )");
     ui->modpackEdit->setValidator(new UrlValidator(ui->modpackEdit));
     connect(ui->modpackEdit, &QLineEdit::textChanged, this, &ImportPage::updateState);
 }
 
 ImportPage::~ImportPage()
 {
+    cancelLookup();
     delete ui;
 }
 
@@ -96,6 +127,26 @@ void ImportPage::retranslate()
 void ImportPage::openedImpl()
 {
     updateState();
+}
+
+void ImportPage::closedImpl()
+{
+    cancelLookup();
+}
+
+void ImportPage::dragEnterEvent(QDragEnterEvent* event)
+{
+    if (isArchiveDrop(event->mimeData())) {
+        event->acceptProposedAction();
+    }
+}
+
+void ImportPage::dropEvent(QDropEvent* event)
+{
+    if (isArchiveDrop(event->mimeData())) {
+        setUrl(event->mimeData()->urls().first().toLocalFile());
+        event->acceptProposedAction();
+    }
 }
 
 void ImportPage::updateState()

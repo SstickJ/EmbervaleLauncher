@@ -103,6 +103,18 @@ void InstanceView::modelReset()
     scheduleDelayedItemsLayout();
 }
 
+void InstanceView::setSearchActive(bool active)
+{
+    if (m_searchActive == active) {
+        return;
+    }
+    m_searchActive = active;
+    for (auto* group : m_groups) {
+        group->collapsed = !active && m_fVisibility && m_fVisibility(group->text);
+    }
+    updateGeometries();
+}
+
 void InstanceView::rowsRemoved()
 {
     scheduleDelayedItemsLayout();
@@ -168,6 +180,7 @@ void InstanceView::updateScrollbar()
 void InstanceView::updateGeometries()
 {
     m_geometryCache.clear();
+    m_pressedCategory = nullptr;
 
     QMap<LocaleString, VisualGroup*> cats;
 
@@ -181,7 +194,7 @@ void InstanceView::updateGeometries()
                 cat->update();
             } else {
                 auto cat = new VisualGroup(groupName, this);
-                if (m_fVisibility) {
+                if (!m_searchActive && m_fVisibility) {
                     cat->collapsed = m_fVisibility(groupName);
                 }
                 cats.insert(groupName, cat);
@@ -247,7 +260,7 @@ QString InstanceView::groupNameAt(const QPoint& point)
 
 int InstanceView::calculateItemsPerRow() const
 {
-    return qFloor((qreal)(contentWidth()) / (qreal)(itemWidth() + m_spacing));
+    return qMax(1, contentWidth() / (itemWidth() + m_spacing));
 }
 
 int InstanceView::contentWidth() const
@@ -257,7 +270,7 @@ int InstanceView::contentWidth() const
 
 int InstanceView::itemWidth() const
 {
-    return m_itemWidth;
+    return CardWidth;
 }
 
 void InstanceView::mousePressEvent(QMouseEvent* event)
@@ -275,7 +288,10 @@ void InstanceView::mousePressEvent(QMouseEvent* event)
 
     if (event->button() == Qt::LeftButton) {
         VisualGroup::HitResults hitResult;
-        m_pressedCategory = categoryAt(geometryPos, hitResult);
+        m_pressedCategory = nullptr;
+        if (!m_searchActive) {
+            m_pressedCategory = categoryAt(geometryPos, hitResult);
+        }
         if (m_pressedCategory && hitResult & VisualGroup::CheckboxHit) {
             setState(m_pressedCategory->collapsed ? ExpandingState : CollapsingState);
             event->accept();
@@ -442,7 +458,7 @@ void InstanceView::setPaintCat(bool visible)
     }
 }
 
-void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
+void InstanceView::paintEvent(QPaintEvent* event)
 {
     executeDelayedItemsLayout();
 
@@ -457,44 +473,31 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
     option.widget = this;
 
     if (model()->rowCount() == 0) {
-        painter.save();
-        QString emptyString = tr("Welcome!") + "\n" + tr("Click \"Add Instance\" to get started.");
+        const QRect bounds = viewport()->rect().adjusted(1, 1, -1, -1);
+        painter.setRenderHint(QPainter::Antialiasing);
+        QColor edge = option.palette.color(QPalette::Text);
+        edge.setAlpha(50);
+        painter.setPen(QPen(edge, 1, Qt::DashLine));
+        painter.drawRoundedRect(bounds, 12, 12);
+        const QPoint center = bounds.center();
+        const QRect symbol(center.x() - 22, center.y() - 61, 44, 44);
+        painter.setBrush(option.palette.color(QPalette::Button));
+        painter.setPen(Qt::NoPen);
+        painter.drawRoundedRect(symbol, 11, 11);
+        QIcon::fromTheme(m_searchActive ? "help" : "centralmods").paint(&painter, symbol.adjusted(11, 11, -11, -11));
 
-        // calculate the rect for the overlay
-        painter.setRenderHint(QPainter::Antialiasing, true);
-        QFont font("sans", 20);
-        font.setBold(true);
-
-        QRect bounds = viewport()->geometry();
-        bounds.moveTop(0);
-        auto innerBounds = bounds;
-        innerBounds.adjust(10, 10, -10, -10);
-
-        QColor background = QApplication::palette().color(QPalette::WindowText);
-        QColor foreground = QApplication::palette().color(QPalette::Base);
-        foreground.setAlpha(190);
-        painter.setFont(font);
-        auto fontMetrics = painter.fontMetrics();
-        auto textRect = fontMetrics.boundingRect(innerBounds, Qt::AlignHCenter | Qt::TextWordWrap, emptyString);
-        textRect.moveCenter(bounds.center());
-
-        auto wrapRect = textRect;
-        wrapRect.adjust(-10, -10, 10, 10);
-
-        // check if we are allowed to draw in our area
-        if (!event->rect().intersects(wrapRect)) {
-            return;
-        }
-
-        painter.setBrush(QBrush(background));
-        painter.setPen(foreground);
-        painter.drawRoundedRect(wrapRect, 5.0, 5.0);
-
-        painter.setPen(foreground);
-        painter.setFont(font);
-        painter.drawText(textRect, Qt::AlignHCenter | Qt::TextWordWrap, emptyString);
-
-        painter.restore();
+        QFont title = font();
+        title.setBold(true);
+        title.setPixelSize(17);
+        painter.setFont(title);
+        painter.setPen(option.palette.color(QPalette::Text));
+        painter.drawText(QRect(bounds.left(), center.y() - 3, bounds.width(), 24), Qt::AlignCenter,
+                         m_searchActive ? tr("No matching instances") : tr("No instances yet"));
+        painter.setFont(font());
+        painter.setPen(option.palette.color(QPalette::PlaceholderText));
+        painter.drawText(QRect(bounds.left() + 16, center.y() + 24, bounds.width() - 32, 44),
+                         Qt::AlignHCenter | Qt::AlignTop | Qt::TextWordWrap,
+                         m_searchActive ? tr("Try another name or group.") : tr("Create an instance or drop a modpack archive here."));
         return;
     }
 
@@ -520,13 +523,16 @@ void InstanceView::paintEvent([[maybe_unused]] QPaintEvent* event)
         }
         Qt::ItemFlags flags = index.flags();
         option.rect = visualRect(index);
+        if (!event->rect().intersects(option.rect)) {
+            continue;
+        }
         option.features |= QStyleOptionViewItem::WrapText;
         if (flags & Qt::ItemIsSelectable && selectionModel()->isSelected(index)) {
             option.state |= selectionModel()->isSelected(index) ? QStyle::State_Selected : QStyle::State_None;
         } else {
             option.state &= ~QStyle::State_Selected;
         }
-        option.state |= (index == currentIndex()) ? QStyle::State_HasFocus : QStyle::State_None;
+        option.state.setFlag(QStyle::State_HasFocus, hasFocus() && index == currentIndex());
         if (!(flags & Qt::ItemIsEnabled)) {
             option.state &= ~QStyle::State_Enabled;
         }

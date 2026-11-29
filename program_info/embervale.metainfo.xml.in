@@ -1,0 +1,13 @@
+<?xml version="1.0" encoding="UTF-8"?>
+<component type="desktop-application">
+  <id>@Launcher_AppID@</id>
+  <name>@Launcher_DisplayName@</name>
+  <summary>Manage Minecraft Java Edition instances, modpacks, and worlds</summary>
+  <metadata_license>CC0-1.0</metadata_license>
+  <project_license>GPL-3.0-only</project_license>
+  <description>
+    <p>Embervale Launcher is an independent Prism Launcher fork with a redesigned instance library.</p>
+    <p>Create separate Minecraft installations, add mod loaders, install modpacks, and manage local worlds and Java settings.</p>
+  </description>
+  <launchable type="desktop-id">@Launcher_AppID@.desktop</launchable>
+</component>

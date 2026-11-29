@@ -48,12 +48,12 @@
 #include "QObjectPtr.h"
 
 class QPushButton;
-class PageContainer;
+class EmbervaleSettings;
 class InstanceWindow : public QMainWindow, public BasePageContainer {
     Q_OBJECT
 
    public:
-    explicit InstanceWindow(MinecraftInstance* proc, QWidget* parent = 0);
+    explicit InstanceWindow(MinecraftInstance* proc, QWidget* parent = nullptr, bool embedded = false);
     virtual ~InstanceWindow() = default;
 
     bool selectPage(QString pageId) override;
@@ -67,9 +67,11 @@ class InstanceWindow : public QMainWindow, public BasePageContainer {
 
     // request closing the window (from a page)
     bool requestClose() override;
+    bool isEmbedded() const { return m_embedded; }
 
    signals:
     void isClosing();
+    void backRequested();
 
    private slots:
     void instanceLaunchTaskChanged(LaunchTask* proc);
@@ -79,6 +81,8 @@ class InstanceWindow : public QMainWindow, public BasePageContainer {
 
    protected:
     void closeEvent(QCloseEvent*) override;
+    void showEvent(QShowEvent*) override;
+    void hideEvent(QHideEvent*) override;
 
    private:
     void updateButtons();
@@ -88,7 +92,8 @@ class InstanceWindow : public QMainWindow, public BasePageContainer {
     MinecraftInstance* m_instance;
     bool m_doNotSave = false;
     bool m_restartQueued = false;
-    PageContainer* m_container = nullptr;
+    const bool m_embedded;
+    EmbervaleSettings* m_container = nullptr;
     QPushButton* m_closeButton = nullptr;
     QToolButton* m_launchButton = nullptr;
     QPushButton* m_restartButton = nullptr;

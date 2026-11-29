@@ -73,6 +73,7 @@ env:
 
 jobs:
   build:
+    if: github.repository == 'PrismLauncher/PrismLauncher' || github.event_name != 'push'
     name: Build (${{ matrix.system }})
 
     permissions:

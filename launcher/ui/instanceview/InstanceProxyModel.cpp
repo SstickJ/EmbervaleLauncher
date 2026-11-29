@@ -39,6 +39,32 @@ QVariant InstanceProxyModel::data(const QModelIndex& index, int role) const
     return data;
 }
 
+void InstanceProxyModel::setSearchText(const QString& text)
+{
+    const QString query = text.trimmed();
+    if (m_searchText == query) {
+        return;
+    }
+#if QT_VERSION >= QT_VERSION_CHECK(6, 10, 0)
+    beginFilterChange();
+    m_searchText = query;
+    endFilterChange(Direction::Rows);
+#else
+    m_searchText = query;
+    invalidateRowsFilter();
+#endif
+}
+
+bool InstanceProxyModel::filterAcceptsRow(int sourceRow, const QModelIndex& sourceParent) const
+{
+    if (m_searchText.isEmpty()) {
+        return true;
+    }
+    const QModelIndex instance = sourceModel()->index(sourceRow, 0, sourceParent);
+    return instance.data(Qt::DisplayRole).toString().contains(m_searchText, Qt::CaseInsensitive)
+           || instance.data(InstanceViewRoles::GroupRole).toString().contains(m_searchText, Qt::CaseInsensitive);
+}
+
 bool InstanceProxyModel::lessThan(const QModelIndex& left, const QModelIndex& right) const
 {
     const QString leftCategory = left.data(InstanceViewRoles::GroupRole).toString();

@@ -45,6 +45,8 @@ class ImportPage;
 }
 
 class NewInstanceDialog;
+class QDragEnterEvent;
+class QDropEvent;
 
 class ImportPage : public QWidget, public BasePage {
     Q_OBJECT
@@ -52,7 +54,7 @@ class ImportPage : public QWidget, public BasePage {
    public:
     explicit ImportPage(NewInstanceDialog* dialog, QWidget* parent = 0);
     virtual ~ImportPage();
-    virtual QString displayName() const override { return tr("Import"); }
+    virtual QString displayName() const override { return tr("Archive or URL"); }
     virtual QIcon icon() const override { return QIcon::fromTheme("viewfolder"); }
     virtual QString id() const override { return "import"; }
     virtual QString helpPage() const override { return "Zip-import"; }
@@ -61,16 +63,25 @@ class ImportPage : public QWidget, public BasePage {
 
     void setUrl(const QString& url);
     void openedImpl() override;
+    void closedImpl() override;
     void setExtraInfo(const QMap<QString, QString>& extra_info);
+
+   protected:
+    void dragEnterEvent(QDragEnterEvent* event) override;
+    void dropEvent(QDropEvent* event) override;
+
    private slots:
     void on_modpackBtn_clicked();
     void updateState();
 
    private:
     QUrl modpackUrl() const;
+    void resolveCurseForgeLink(const QUrl& url);
+    void cancelLookup();
 
    private:
     Ui::ImportPage* ui = nullptr;
     NewInstanceDialog* dialog = nullptr;
     QMap<QString, QString> m_extra_info = {};
+    Task::Ptr m_lookup;
 };

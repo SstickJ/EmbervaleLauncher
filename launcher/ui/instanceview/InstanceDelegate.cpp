@@ -34,200 +34,113 @@
  */
 
 #include "InstanceDelegate.h"
-#include <QApplication>
-#include <QDebug>
-#include <QPainter>
-#include <QTextLayout>
-#include <QTextOption>
-#include <QtMath>
 
+#include <QFontMetrics>
 #include <QIcon>
+#include <QKeyEvent>
+#include <QPainter>
 #include <QTextEdit>
-#include "BaseInstance.h"
-#include "InstanceList.h"
 
-// Origin: Qt
-static void viewItemTextLayout(QTextLayout& textLayout, int lineWidth, qreal& height, qreal& widthUsed)
+#include "InstanceList.h"
+#include "InstanceView.h"
+#include "minecraft/MinecraftInstance.h"
+#include "minecraft/PackProfile.h"
+
+namespace {
+constexpr int CardHeight = 78;
+
+QRect cardTextArea(const QStyleOptionViewItem& option)
 {
-    height = 0;
-    widthUsed = 0;
-    textLayout.beginLayout();
-    QString str = textLayout.text();
-    while (true) {
-        QTextLine line = textLayout.createLine();
-        if (!line.isValid())
-            break;
-        if (line.textLength() == 0)
-            break;
-        line.setLineWidth(lineWidth);
-        line.setPosition(QPointF(0, height));
-        height += line.height();
-        widthUsed = qMax(widthUsed, line.naturalTextWidth());
-    }
-    textLayout.endLayout();
+    return QStyle::visualRect(option.direction, option.rect, option.rect.adjusted(66, 0, -11, 0));
 }
+
+QString minecraftVersion(const MinecraftInstance* instance)
+{
+    const auto* profile = instance ? instance->getPackProfile() : nullptr;
+    return profile ? profile->getComponentVersion("net.minecraft") : QString();
+}
+}  // namespace
 
 ListViewDelegate::ListViewDelegate(QObject* parent) : QStyledItemDelegate(parent) {}
-
-void drawSelectionRect(QPainter* painter, const QStyleOptionViewItem& option, const QRect& rect)
-{
-    if ((option.state & QStyle::State_Selected))
-        painter->fillRect(rect, option.palette.brush(QPalette::Highlight));
-    else {
-        QColor backgroundColor = option.palette.color(QPalette::Window);
-        backgroundColor.setAlpha(160);
-        painter->fillRect(rect, QBrush(backgroundColor));
-    }
-}
-
-void drawBadges(QPainter* painter, const QStyleOptionViewItem& option, BaseInstance* instance, QIcon::Mode mode, QIcon::State state)
-{
-    QList<QString> pixmaps;
-    if (instance->isRunning()) {
-        pixmaps.append("status-running");
-    } else if (instance->hasCrashed() || instance->hasVersionBroken()) {
-        pixmaps.append("status-bad");
-    }
-
-    static const int itemSide = 24;
-    static const int spacing = 1;
-    const int itemsPerRow = qMax(1, qFloor(double(option.rect.width() + spacing) / double(itemSide + spacing)));
-    const int rows = qCeil((double)pixmaps.size() / (double)itemsPerRow);
-    QListIterator<QString> it(pixmaps);
-    painter->translate(option.rect.topLeft());
-    for (int y = 0; y < rows; ++y) {
-        for (int x = 0; x < itemsPerRow; ++x) {
-            if (!it.hasNext()) {
-                return;
-            }
-            // FIXME: inject this.
-            auto icon = QIcon::fromTheme(it.next());
-            // opt.icon.paint(painter, iconbox, Qt::AlignCenter, mode, state);
-            const QPixmap pixmap;
-            // itemSide
-            QRect badgeRect(option.rect.width() - x * itemSide + qMax(x - 1, 0) * spacing - itemSide,
-                            y * itemSide + qMax(y - 1, 0) * spacing, itemSide, itemSide);
-            icon.paint(painter, badgeRect, Qt::AlignCenter, mode, state);
-        }
-    }
-    painter->translate(-option.rect.topLeft());
-}
-
-static QSize viewItemTextSize(const QStyleOptionViewItem* option)
-{
-    QStyle* style = option->widget ? option->widget->style() : QApplication::style();
-    QTextOption textOption;
-    textOption.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-    QTextLayout textLayout;
-    textLayout.setTextOption(textOption);
-    textLayout.setFont(option->font);
-    textLayout.setText(option->text);
-    const int textMargin = style->pixelMetric(QStyle::PM_FocusFrameHMargin, option, option->widget) + 1;
-    QRect bounds(0, 0, 100 - 2 * textMargin, 600);
-    qreal height = 0, widthUsed = 0;
-    viewItemTextLayout(textLayout, bounds.width(), height, widthUsed);
-    const QSize size(qCeil(widthUsed), qCeil(height));
-    return QSize(size.width() + 2 * textMargin, size.height());
-}
 
 void ListViewDelegate::paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const
 {
     QStyleOptionViewItem opt = option;
     initStyleOption(&opt, index);
+    const bool enabled = opt.state.testFlag(QStyle::State_Enabled);
+    const bool selected = opt.state.testFlag(QStyle::State_Selected);
+    const bool focused = opt.state.testFlag(QStyle::State_HasFocus);
+    const auto group = enabled ? opt.palette.currentColorGroup() : QPalette::Disabled;
+    const auto accent = opt.palette.color(group, QPalette::Highlight);
+    const auto text = opt.palette.color(group, QPalette::Text);
+
     painter->save();
     painter->setClipRect(opt.rect);
+    painter->setRenderHint(QPainter::Antialiasing);
 
-    opt.features |= QStyleOptionViewItem::WrapText;
-    opt.text = index.data().toString();
-    opt.textElideMode = Qt::ElideRight;
-    opt.displayAlignment = Qt::AlignTop | Qt::AlignHCenter;
-
-    QStyle* style = opt.widget ? opt.widget->style() : QApplication::style();
-
-    const int iconSize = 48;
-    QRect iconbox = opt.rect;
-    const int textMargin = style->pixelMetric(QStyle::PM_FocusFrameHMargin, 0, opt.widget) + 1;
-    QRect textRect = opt.rect;
-    QRect textHighlightRect = textRect;
-    // clip the decoration on top, remove width padding
-    textRect.adjust(textMargin, iconSize + textMargin + 5, -textMargin, 0);
-
-    textHighlightRect.adjust(0, iconSize + 5, 0, 0);
-
-    // draw background
-    drawSelectionRect(painter, opt, textHighlightRect);
-
-    // icon mode and state, also used for badges
-    QIcon::Mode mode = QIcon::Normal;
-    if (!(opt.state & QStyle::State_Enabled))
-        mode = QIcon::Disabled;
-    else if (opt.state & QStyle::State_Selected)
-        mode = QIcon::Selected;
-    QIcon::State state = opt.state & QStyle::State_Open ? QIcon::On : QIcon::Off;
-
-    // draw the icon
-    {
-        iconbox.setHeight(iconSize);
-        opt.icon.paint(painter, iconbox, Qt::AlignCenter, mode, state);
+    const QRectF surface = QRectF(opt.rect).adjusted(1, 1, -1, -1);
+    painter->setPen(Qt::NoPen);
+    painter->setBrush(opt.palette.color(group, QPalette::AlternateBase));
+    painter->drawRoundedRect(surface, 10, 10);
+    if (selected) {
+        QColor tint = accent;
+        tint.setAlpha(30);
+        painter->setBrush(tint);
+        painter->drawRoundedRect(surface, 10, 10);
     }
-    // set the text colors
-    QPalette::ColorGroup cg = opt.state & QStyle::State_Enabled ? QPalette::Normal : QPalette::Disabled;
-    if (cg == QPalette::Normal && !(opt.state & QStyle::State_Active))
-        cg = QPalette::Inactive;
-    if (opt.state & QStyle::State_Selected) {
-        painter->setPen(opt.palette.color(cg, QPalette::HighlightedText));
-    } else {
-        painter->setPen(opt.palette.color(cg, QPalette::Text));
-    }
+    QColor border = text;
+    border.setAlpha(42);
+    painter->setBrush(Qt::NoBrush);
+    painter->setPen(QPen(selected || focused ? accent : border, focused ? 1.5 : 1));
+    painter->drawRoundedRect(surface, 10, 10);
 
-    // draw the text
-    QTextOption textOption;
-    textOption.setWrapMode(QTextOption::WrapAtWordBoundaryOrAnywhere);
-    textOption.setTextDirection(opt.direction);
-    textOption.setAlignment(QStyle::visualAlignment(opt.direction, opt.displayAlignment));
-    QTextLayout textLayout;
-    textLayout.setTextOption(textOption);
-    textLayout.setFont(opt.font);
-    textLayout.setText(opt.text);
+    const QRect iconWell = QStyle::visualRect(opt.direction, opt.rect, QRect(opt.rect.x() + 11, opt.rect.y() + 15, 48, 48));
+    painter->setBrush(opt.palette.color(group, QPalette::Base));
+    painter->setPen(Qt::NoPen);
+    painter->drawRoundedRect(iconWell, 8, 8);
+    const auto iconMode = enabled ? QIcon::Normal : QIcon::Disabled;
+    const auto iconState = opt.state.testFlag(QStyle::State_Open) ? QIcon::On : QIcon::Off;
+    opt.icon.paint(painter, iconWell.adjusted(6, 6, -6, -6), Qt::AlignCenter, iconMode, iconState);
 
-    qreal width, height;
-    viewItemTextLayout(textLayout, textRect.width(), height, width);
-
-    const int lineCount = textLayout.lineCount();
-
-    const QRect layoutRect = QStyle::alignedRect(opt.direction, opt.displayAlignment, QSize(textRect.width(), int(height)), textRect);
-    const QPointF position = layoutRect.topLeft();
-    for (int i = 0; i < lineCount; ++i) {
-        const QTextLine line = textLayout.lineAt(i);
-        line.draw(painter, position);
-    }
-
-    // FIXME: this really has no business of being here. Make generic.
-    auto instance = (BaseInstance*)index.data(InstanceList::InstancePointerRole).value<void*>();
+    const auto* instance = static_cast<MinecraftInstance*>(index.data(InstanceList::InstancePointerRole).value<void*>());
     if (instance) {
-        drawBadges(painter, opt, instance, mode, state);
+        const bool running = instance->isRunning();
+        if (running || instance->hasCrashed() || instance->hasVersionBroken()) {
+            const auto badge = QIcon::fromTheme(running ? "status-running" : "status-bad");
+            const QRect badgeArea(iconWell.right() - 12, iconWell.bottom() - 12, 16, 16);
+            painter->setBrush(opt.palette.color(group, QPalette::AlternateBase));
+            painter->drawEllipse(badgeArea);
+            badge.paint(painter, badgeArea.adjusted(1, 1, -1, -1), Qt::AlignCenter, iconMode, iconState);
+        }
     }
 
+    const auto version = minecraftVersion(instance);
+    const QRect textArea = cardTextArea(opt);
+    const auto alignment = QStyle::visualAlignment(opt.direction, Qt::AlignLeading | Qt::AlignVCenter);
+    QFont nameFont = opt.font;
+    nameFont.setBold(true);
+    painter->setFont(nameFont);
+    painter->setPen(text);
+    QRect nameArea = textArea;
+    if (!version.isEmpty()) {
+        nameArea.setBottom(textArea.center().y() + 1);
+        nameArea.setTop(textArea.y() + 12);
+    }
+    painter->drawText(nameArea, alignment, QFontMetrics(nameFont).elidedText(opt.text, Qt::ElideRight, nameArea.width()));
+
+    if (!version.isEmpty()) {
+        const QRect versionArea = textArea.adjusted(0, textArea.height() / 2, 0, -12);
+        painter->setFont(opt.font);
+        painter->setPen(opt.palette.color(group, QPalette::PlaceholderText));
+        painter->drawText(versionArea, alignment,
+                          QFontMetrics(opt.font).elidedText(tr("Minecraft %1").arg(version), Qt::ElideRight, versionArea.width()));
+    }
     painter->restore();
 }
 
-QSize ListViewDelegate::sizeHint(const QStyleOptionViewItem& option, const QModelIndex& index) const
+QSize ListViewDelegate::sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const
 {
-    QStyleOptionViewItem opt = option;
-    initStyleOption(&opt, index);
-    opt.features |= QStyleOptionViewItem::WrapText;
-    opt.text = index.data().toString();
-    opt.textElideMode = Qt::ElideRight;
-    opt.displayAlignment = Qt::AlignTop | Qt::AlignHCenter;
-
-    QStyle* style = opt.widget ? opt.widget->style() : QApplication::style();
-    const int textMargin = style->pixelMetric(QStyle::PM_FocusFrameHMargin, &option, opt.widget) + 1;
-    int height = 48 + textMargin * 2 + 5;  // TODO: turn constants into variables
-    QSize szz = viewItemTextSize(&opt);
-    height += szz.height();
-    // FIXME: maybe the icon items could scale and keep proportions?
-    QSize sz(100, height);
-    return sz;
+    return { InstanceView::CardWidth, CardHeight };
 }
 
 class NoReturnTextEdit : public QTextEdit {
@@ -259,22 +172,16 @@ class NoReturnTextEdit : public QTextEdit {
     void editingDone();
 };
 
-void ListViewDelegate::updateEditorGeometry(QWidget* editor,
-                                            const QStyleOptionViewItem& option,
-                                            [[maybe_unused]] const QModelIndex& index) const
+void ListViewDelegate::updateEditorGeometry(QWidget* editor, const QStyleOptionViewItem& option, const QModelIndex&) const
 {
-    const int iconSize = 48;
-    QRect textRect = option.rect;
-    textRect.adjust(0, iconSize + 5, 0, 0);
-    editor->setGeometry(textRect);
+    editor->setGeometry(cardTextArea(option).adjusted(0, 12, 0, -12));
 }
 
 void ListViewDelegate::setEditorData(QWidget* editor, const QModelIndex& index) const
 {
     auto text = index.data(Qt::EditRole).toString();
     QTextEdit* realEditor = qobject_cast<NoReturnTextEdit*>(editor);
-    realEditor->setAlignment(Qt::AlignHCenter | Qt::AlignTop);
-    realEditor->append(text);
+    realEditor->setPlainText(text);
     realEditor->selectAll();
     realEditor->document()->clearUndoRedoStacks();
 }

@@ -1,0 +1,181 @@
+QMainWindow#MainWindow, QWidget#libraryContent {
+    background: #19161e;
+}
+QWidget#libraryRail {
+    background: #211b29;
+    border-right: 1px solid #352b3e;
+}
+QLabel#libraryWordmark {
+    color: #f7edf4;
+    font-size: 18px;
+    font-weight: 700;
+}
+QToolButton[libraryNav="true"] {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 8px;
+    color: #d7c8df;
+    font-size: 13px;
+    min-height: 31px;
+    padding: 3px 10px;
+    text-align: left;
+}
+QToolButton[libraryNav="true"]:hover, QToolButton[libraryNav="true"]:pressed {
+    background: #302638;
+    color: #fff6fb;
+}
+QToolButton[libraryNav="true"][workspaceActive="true"] {
+    background: #3a2a3c;
+    border: 1px solid #5c404e;
+    color: #ffd2bd;
+    font-weight: 700;
+}
+QToolButton#libraryAccounts {
+    background: #282131;
+    border: 1px solid #3b3044;
+    border-radius: 8px;
+    color: #eee5f0;
+    font-size: 13px;
+    min-height: 23px;
+    padding: 4px 12px;
+}
+QToolButton#libraryAccounts:hover {
+    background: #392d44;
+}
+QToolButton#libraryAccounts::menu-indicator, QToolButton#libraryFolders::menu-indicator, QToolButton#libraryMore::menu-indicator {
+    subcontrol-origin: padding;
+    subcontrol-position: right bottom;
+}
+QToolButton#libraryPrimary, QToolButton#librarySecondary {
+    border-radius: 7px;
+    font-weight: 700;
+    font-size: 13px;
+    min-height: 23px;
+    padding: 5px 13px;
+}
+QToolButton#libraryPrimary {
+    background: #ffb086;
+    border: 1px solid #ffb086;
+    color: #25161d;
+}
+QToolButton#libraryPrimary:hover {
+    background: #ffc39e;
+}
+QToolButton#librarySecondary {
+    background: #372535;
+    border: 1px solid #765260;
+    color: #fff1ec;
+}
+QToolButton#librarySecondary:hover {
+    background: #503346;
+}
+QLabel#libraryTitle {
+    font-size: 22px;
+    font-weight: 700;
+}
+QLabel#libraryCount {
+    background: #2c2434;
+    border: 1px solid #40334a;
+    border-radius: 9px;
+    color: #d2c0db;
+    padding: 2px 7px;
+}
+QLineEdit#librarySearch {
+    background: #221d2a;
+    border: 1px solid #44364f;
+    border-radius: 8px;
+    min-height: 24px;
+    padding: 3px 8px;
+}
+QLineEdit#librarySearch:focus, QMainWindow#MainWindow QToolButton:focus {
+    border: 1px solid #ffa67b;
+}
+QAbstractItemView#libraryGrid {
+    background: #19161e;
+    border: none;
+}
+QToolBar#instanceToolBar {
+    background: #211b29;
+    border-left: 1px solid #352b3e;
+    padding: 8px;
+    spacing: 4px;
+}
+QToolBar#instanceToolBar::separator {
+    background: #3b3044;
+    height: 1px;
+    margin: 5px 2px;
+}
+QToolBar#instanceToolBar QToolButton {
+    background: transparent;
+    border: 1px solid transparent;
+    border-radius: 7px;
+    min-height: 23px;
+    padding: 4px;
+    text-align: left;
+}
+QToolBar#instanceToolBar QToolButton:hover {
+    background: #372c41;
+}
+QToolButton#instanceMoreButton {
+    border: 1px solid #48394f;
+}
+QToolBar#instanceToolBar QToolButton#actionLaunchInstance:enabled {
+    background: #3e2c3d;
+    border: 1px solid #765260;
+    color: #ffd2bd;
+    font-weight: 700;
+}
+QWidget#nameLabel QTextEdit {
+    font-size: 14px;
+    font-weight: 700;
+}
+QLabel#operationHeading {
+    font-size: 28px;
+    font-weight: 700;
+}
+QFrame#operationCard {
+    background: #241e2c;
+    border: 1px solid #43354d;
+    border-radius: 12px;
+}
+QStatusBar {
+    background: #211b29;
+    border-top: 1px solid #352b3e;
+    color: #c7b9d2;
+}
+QDialog QPushButton {
+    background: #302639;
+    border: 1px solid #55435f;
+    border-radius: 6px;
+    min-height: 21px;
+    padding: 3px 10px;
+}
+QDialog QPushButton:hover {
+    background: #41334c;
+}
+QDialog QPushButton:default {
+    border-color: #d48970;
+}
+QDialog QLineEdit {
+    background: #211c28;
+    border: 1px solid #51415c;
+    border-radius: 5px;
+    min-height: 21px;
+    padding: 2px 6px;
+}
+QDialog QLineEdit:focus {
+    border-color: #e7977c;
+}
+QMenu {
+    background: #2a2232;
+    border: 1px solid #55435f;
+    padding: 4px;
+}
+QMenu::item {
+    border-radius: 4px;
+    padding: 5px 24px;
+}
+QMenu::item:selected {
+    background: #483548;
+    color: #fff1e8;
+}

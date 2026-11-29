@@ -47,9 +47,16 @@
 #include "minecraft/auth/MinecraftAccount.h"
 
 class EditableLabel;
+class EmbervaleReleases;
+class EmbervaleSettings;
+class BasePageProvider;
+class InstanceWindow;
+class NewInstanceDialog;
 class LaunchController;
-class NewsChecker;
 class QLabel;
+class QLineEdit;
+class QStackedWidget;
+class QDialog;
 class QTextEdit;
 class QToolButton;
 class InstanceProxyModel;
@@ -75,10 +82,11 @@ class MainWindow : public QMainWindow {
     void changeEvent(QEvent* event) override;
 
     void checkInstancePathForProblems();
-
-    void updatesAllowedChanged(bool allowed);
-
     void processURLs(QList<QUrl> urls);
+    void showSettingsWorkspace(BasePageProvider* provider, const QString& page);
+    bool showInstanceWorkspace(InstanceWindow* workspace);
+    bool showLogWorkspace(QWidget* workspace);
+    void removeWorkspace(QWidget* workspace);
    signals:
     void isClosing();
 
@@ -145,8 +153,6 @@ class MainWindow : public QMainWindow {
 
     void on_actionMoreNews_triggered();
 
-    void newsButtonClicked();
-
     void on_actionLaunchInstance_triggered();
 
     void on_actionKillInstance_triggered();
@@ -204,8 +210,6 @@ class MainWindow : public QMainWindow {
 
     void repopulateAccountsMenu();
 
-    void updateNewsLabel();
-
     void konamiTriggered();
 
     void globalSettingsClosed();
@@ -222,10 +226,17 @@ class MainWindow : public QMainWindow {
 
    private:
     void retranslateUi();
+    void setupLibrary();
+    void updateLibraryCount();
+    void showLibrary();
+    bool showWorkspace(QWidget* workspace, QToolButton* navigation = nullptr);
+    bool applySettings(bool closing);
+    void showReleaseWorkspace();
+    void showActionWorkspace(QDialog* workspace);
 
     void updateInstanceToolBarOrientation(Qt::Orientation orientation);
 
-    void addInstance(const QString& url = QString(), const QMap<QString, QString>& extra_info = {});
+    void addInstance(const QString& url = QString(), const QMap<QString, QString>& extra_info = {}, const QString& initialPage = {});
     void setCatBackground(bool enabled);
     void updateCatState();
     void updateInstanceToolIcon(QString new_icon);
@@ -233,7 +244,7 @@ class MainWindow : public QMainWindow {
     void updateStatusCenter();
     void setInstanceActionsEnabled(bool enabled);
 
-    void runModalTask(Task* task);
+    void runInstanceOperation(Task* task);
     void instanceFromInstanceTask(InstanceTask* task);
 
     void handleInstanceRename(const QString& before, const QString& after);
@@ -243,10 +254,34 @@ class MainWindow : public QMainWindow {
     // these are managed by Qt's memory management model!
     InstanceView* view = nullptr;
     InstanceProxyModel* proxymodel = nullptr;
-    QToolButton* newsLabel = nullptr;
+    QStackedWidget* m_workspaces = nullptr;
+    QWidget* m_libraryPage = nullptr;
+    EmbervaleSettings* m_settingsWorkspace = nullptr;
+    NewInstanceDialog* m_instanceWorkflow = nullptr;
+    EmbervaleReleases* m_releaseWorkspace = nullptr;
+    QDialog* m_actionWorkspace = nullptr;
+    QWidget* m_operationWorkspace = nullptr;
+    QToolButton* m_activeNavigation = nullptr;
+    bool m_libraryToolBarVisible = true;
     QLabel* m_statusLeft = nullptr;
     QLabel* m_statusCenter = nullptr;
+    QLabel* m_libraryTitle = nullptr;
+    QLabel* m_libraryCount = nullptr;
+    QLabel* m_heroTitle = nullptr;
+    QLineEdit* m_librarySearch = nullptr;
+    QAction* m_browseModpacks = nullptr;
+    QAction* m_importInstance = nullptr;
+    QToolButton* m_libraryButton = nullptr;
+    QToolButton* m_createNavigation = nullptr;
+    QToolButton* m_browseNavigation = nullptr;
+    QToolButton* m_importNavigation = nullptr;
+    QToolButton* m_releaseNavigation = nullptr;
+    QToolButton* m_newInstanceButton = nullptr;
+    QToolButton* m_settingsButton = nullptr;
+    QToolButton* m_foldersButton = nullptr;
+    QToolButton* m_moreButton = nullptr;
     QToolButton* m_changeIconButton = nullptr;
+    QToolButton* m_instanceMoreButton = nullptr;
     QAction* m_instanceToolBarTopSeparator = nullptr;
     QAction* m_instanceInfoWidget = nullptr;
     QAction* m_catSeparator = nullptr;
@@ -254,9 +289,9 @@ class MainWindow : public QMainWindow {
     QToolButton* helpMenuButton = nullptr;
     KonamiCode* secretEventFilter = nullptr;
 
-    unique_qobject_ptr<NewsChecker> m_newsChecker;
-
     MinecraftInstance* m_selectedInstance = nullptr;
+    QMetaObject::Connection m_runningStatusConnection;
+    QMetaObject::Connection m_profilerConnection;
     QString m_currentInstIcon;
 
     // managed by the application object

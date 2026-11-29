@@ -210,6 +210,11 @@ void PageContainer::useSidebarStyle(bool sidebar)
     m_pageList->setProperty("_kde_side_panel_view", sidebar);
 }
 
+void PageContainer::hidePageHeader()
+{
+    m_header->hide();
+}
+
 void PageContainer::showPage(int row)
 {
     if (m_currentPage) {

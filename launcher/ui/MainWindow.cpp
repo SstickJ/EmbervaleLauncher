@@ -56,22 +56,33 @@
 #include <QActionGroup>
 #include <QApplication>
 #include <QButtonGroup>
+#include <QEventLoop>
 #include <QFileDialog>
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QHeaderView>
 #include <QInputDialog>
 #include <QKeyEvent>
 #include <QLabel>
+#include <QLineEdit>
 #include <QMainWindow>
 #include <QMenu>
 #include <QMenuBar>
 #include <QMessageBox>
+#include <QPainter>
+#include <QPainterPath>
+#include <QPixmap>
 #include <QProgressDialog>
+#include <QPushButton>
+#include <QScreen>
 #include <QShortcut>
+#include <QStackedWidget>
 #include <QStatusBar>
+#include <QStyle>
 #include <QTextEdit>
 #include <QToolBar>
 #include <QToolButton>
+#include <QVBoxLayout>
 #include <QWidget>
 #include <QWidgetAction>
 #include <memory>
@@ -89,9 +100,7 @@
 #include <minecraft/auth/AccountList.h>
 #include <net/ApiRequest.h>
 #include <net/NetJob.h>
-#include <news/NewsChecker.h>
 #include <tools/BaseProfiler.h>
-#include <updater/ExternalUpdater.h>
 #include "InstanceWindow.h"
 
 #include "ui/dialogs/AboutDialog.h"
@@ -103,7 +112,6 @@
 #include "ui/dialogs/IconPickerDialog.h"
 #include "ui/dialogs/ImportResourceDialog.h"
 #include "ui/dialogs/NewInstanceDialog.h"
-#include "ui/dialogs/NewsDialog.h"
 #include "ui/dialogs/ProgressDialog.h"
 #include "ui/dialogs/skins/SkinManageDialog.h"
 #include "ui/instanceview/InstanceDelegate.h"
@@ -112,6 +120,9 @@
 #include "ui/themes/ITheme.h"
 #include "ui/themes/ThemeManager.h"
 #include "ui/widgets/EditableLabel.h"
+#include "ui/widgets/EmbervaleReleases.h"
+#include "ui/widgets/EmbervaleSettings.h"
+#include "ui/widgets/ProgressWidget.h"
 
 #include "minecraft/PackProfile.h"
 #include "minecraft/VersionFile.h"
@@ -137,6 +148,40 @@
 #include "MMCTime.h"
 
 namespace {
+class LibraryBanner final : public QWidget {
+   public:
+    explicit LibraryBanner(QWidget* parent) : QWidget(parent) { setObjectName("libraryBanner"); }
+
+   protected:
+    void paintEvent(QPaintEvent*) override
+    {
+        QPainter painter(this);
+        painter.setRenderHints(QPainter::Antialiasing | QPainter::SmoothPixmapTransform);
+        const QRectF bounds = QRectF(rect()).adjusted(0.5, 0.5, -0.5, -0.5);
+        QPainterPath clip;
+        clip.addRoundedRect(bounds, 15, 15);
+        painter.setClipPath(clip);
+        painter.fillRect(bounds, QColor("#251522"));
+        if (!m_landscape.isNull()) {
+            const QSizeF scaled = QSizeF(m_landscape.size()).scaled(bounds.size(), Qt::KeepAspectRatioByExpanding);
+            painter.drawPixmap(QRectF(bounds.right() - scaled.width(), bounds.center().y() - scaled.height() / 2,
+                                      scaled.width(), scaled.height()),
+                               m_landscape, m_landscape.rect());
+        }
+        QLinearGradient shadow(bounds.topLeft(), bounds.topRight());
+        shadow.setColorAt(0, QColor(32, 16, 29, 245));
+        shadow.setColorAt(0.4, QColor(34, 17, 31, 214));
+        shadow.setColorAt(0.78, QColor(34, 17, 31, 30));
+        shadow.setColorAt(1, QColor(34, 17, 31, 12));
+        painter.fillRect(bounds, shadow);
+        painter.setClipping(false);
+        painter.strokePath(clip, QPen(QColor(255, 196, 176, 55)));
+    }
+
+   private:
+    const QPixmap m_landscape{ ":/backgrounds/embervale" };
+};
+
 QString profileInUseFilter(const QString& profile, bool used)
 {
     if (used) {
@@ -150,6 +195,8 @@ QString profileInUseFilter(const QString& profile, bool used)
 MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWindow)
 {
     ui->setupUi(this);
+    setAttribute(Qt::WA_DeleteOnClose);
+    resize(QSize(1200, 780).boundedTo(screen()->availableGeometry().size() - QSize(40, 50)));
 
     setWindowIcon(APPLICATION->logo());
     setWindowTitle(APPLICATION->applicationDisplayName());
@@ -162,18 +209,19 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         connect(ui->instanceToolBar, &QToolBar::orientationChanged, this, &MainWindow::updateInstanceToolBarOrientation);
 
         // FIXME: why doesn't this work when done in the UI file?
-        ui->instanceToolBar->setMinimumWidth(140);
+        ui->instanceToolBar->setMinimumWidth(205);
 
         // if you try to add a widget to a toolbar in a .ui file
         // qt designer will delete it when you save the file >:(
         // HACK: the toolbar interferes with the sizing for some reason
         auto* infoWidget = new QWidget(this);
         auto* infoLayout = new QVBoxLayout(infoWidget);
-        infoLayout->setContentsMargins(2, 0, 2, 0);
+        infoLayout->setContentsMargins(6, 11, 6, 8);
+        infoLayout->setSpacing(7);
 
         m_changeIconButton = new QToolButton(infoWidget);
         m_changeIconButton->setObjectName(QStringLiteral("changeIconButton"));
-        m_changeIconButton->setIconSize({ ui->instanceToolBar->minimumWidth(), 80 });
+        m_changeIconButton->setIconSize({ 56, 56 });
         m_changeIconButton->setAutoRaise(true);
         updateInstanceToolIcon("default");
         m_changeIconButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
@@ -227,6 +275,20 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         exportInstanceMenu->addAction(ui->actionExportInstanceMrPack);
         exportInstanceMenu->addAction(ui->actionExportInstanceFlamePack);
         ui->actionExportInstance->setMenu(exportInstanceMenu);
+
+        auto* instanceMenu = new QMenu(this);
+        instanceMenu->addActions({ ui->actionRenameInstance, ui->actionChangeInstIcon, ui->actionChangeInstGroup,
+                                   ui->actionViewSelectedInstFolder, ui->actionCopyInstance, ui->actionExportInstance,
+                                   ui->actionCreateInstanceShortcut });
+        instanceMenu->addSeparator();
+        instanceMenu->addAction(ui->actionDeleteInstance);
+        m_instanceMoreButton = new QToolButton(ui->instanceToolBar);
+        m_instanceMoreButton->setObjectName("instanceMoreButton");
+        m_instanceMoreButton->setIcon(QIcon::fromTheme("custom-commands"));
+        m_instanceMoreButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        m_instanceMoreButton->setPopupMode(QToolButton::InstantPopup);
+        m_instanceMoreButton->setMenu(instanceMenu);
+        ui->instanceToolBar->addWidget(m_instanceMoreButton);
     }
 
     // hide, disable and show stuff
@@ -235,8 +297,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         ui->actionMATRIX->setVisible(!BuildConfig.MATRIX_URL.isEmpty());
         ui->actionDISCORD->setVisible(!BuildConfig.DISCORD_URL.isEmpty());
         ui->actionREDDIT->setVisible(!BuildConfig.SUBREDDIT_URL.isEmpty());
-
-        ui->actionCheckUpdate->setVisible(APPLICATION->updaterEnabled());
 
 #ifndef Q_OS_MACOS
         ui->actionAddToPATH->setVisible(false);
@@ -262,7 +322,6 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
 
     // add the toolbar toggles to the view menu
     ui->viewMenu->addAction(ui->instanceToolBar->toggleViewAction());
-    ui->viewMenu->addAction(ui->newsToolBar->toggleViewAction());
 
     updateThemeMenu();
     updateMainToolBar();
@@ -275,13 +334,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         ui->actionAddInstance->setShortcut(QKeySequence::New);
         ui->actionSettings->setShortcut(QKeySequence::Preferences);
         ui->actionUndoTrashInstance->setShortcut(QKeySequence::Undo);
-        ui->actionDeleteInstance->setShortcuts({ QKeySequence(tr("Backspace")), QKeySequence::Delete });
         ui->actionCloseWindow->setShortcut(QKeySequence::Close);
         connect(ui->actionCloseWindow, &QAction::triggered, APPLICATION, &Application::closeCurrentWindow);
 
         // FIXME: This is kinda weird. and bad. We need some kind of managed shutdown.
         auto q = new QShortcut(QKeySequence::Quit, this);
-        connect(q, &QShortcut::activated, APPLICATION, &Application::quit);
+        connect(q, &QShortcut::activated, this, &MainWindow::close);
     }
 
     // Konami Code
@@ -290,28 +348,12 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         connect(secretEventFilter, &KonamiCode::triggered, this, &MainWindow::konamiTriggered);
     }
 
-    // Add the news label to the news toolbar.
-    {
-        m_newsChecker.reset(new NewsChecker(APPLICATION->network(), BuildConfig.NEWS_RSS_URL));
-        newsLabel = new QToolButton();
-        newsLabel->setIcon(QIcon::fromTheme("news"));
-        newsLabel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
-        newsLabel->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-        newsLabel->setFocusPolicy(Qt::NoFocus);
-        ui->newsToolBar->insertWidget(ui->actionMoreNews, newsLabel);
-
-        connect(newsLabel, &QAbstractButton::clicked, this, &MainWindow::newsButtonClicked);
-        connect(m_newsChecker.get(), &NewsChecker::newsLoaded, this, &MainWindow::updateNewsLabel);
-        updateNewsLabel();
-    }
-
     // Create the instance list widget
     {
         view = new InstanceView(ui->centralWidget);
 
         view->setSelectionMode(QAbstractItemView::SingleSelection);
-        // FIXME: leaks ListViewDelegate
-        auto delegate = new ListViewDelegate(this);
+        auto delegate = new ListViewDelegate(view);
         view->setItemDelegate(delegate);
         view->setFrameShape(QFrame::NoFrame);
         // do not show ugly blue border on the mac
@@ -332,7 +374,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         view->setSourceOfGroupCollapseStatus(
             [](const QString& groupName) -> bool { return APPLICATION->instances()->isGroupCollapsed(groupName); });
         connect(view, &InstanceView::groupStateChanged, APPLICATION->instances(), &InstanceList::on_GroupStateChanged);
-        ui->horizontalLayout->addWidget(view);
+        setupLibrary();
     }
     // The cat background
     {
@@ -400,28 +442,7 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
     // Show initial account
     defaultAccountChanged();
 
-    // TODO: refresh accounts here?
-    // auto accounts = APPLICATION->accounts();
-
-    // load the news
-    {
-        m_newsChecker->reloadNews();
-        updateNewsLabel();
-    }
-
-    if (APPLICATION->updaterEnabled()) {
-        bool updatesAllowed = APPLICATION->updatesAreAllowed();
-        updatesAllowedChanged(updatesAllowed);
-
-        connect(ui->actionCheckUpdate, &QAction::triggered, this, &MainWindow::checkForUpdates);
-
-        // set up the updater object.
-        auto updater = APPLICATION->updater();
-
-        if (updater) {
-            connect(updater, &ExternalUpdater::canCheckForUpdatesChanged, this, &MainWindow::updatesAllowedChanged);
-        }
-    }
+    connect(ui->actionCheckUpdate, &QAction::triggered, this, &MainWindow::checkForUpdates);
 
     connect(ui->actionUndoTrashInstance, &QAction::triggered, this, &MainWindow::undoTrashInstance);
 
@@ -455,6 +476,29 @@ void MainWindow::retranslateUi()
     }
 
     ui->retranslateUi(this);
+    m_libraryTitle->setText(tr("Your instances"));
+    m_heroTitle->setText(tr("Minecraft Java Edition"));
+    m_librarySearch->setPlaceholderText(tr("Search instances"));
+#ifndef QT_NO_ACCESSIBILITY
+    m_librarySearch->setAccessibleName(tr("Search instances"));
+    m_libraryCount->setAccessibleName(tr("Instance count"));
+#endif
+    m_browseModpacks->setText(tr("Browse modpacks"));
+    m_importInstance->setText(tr("Import instance"));
+    m_libraryButton->setText(tr("Library"));
+    m_createNavigation->setText(tr("New instance"));
+    m_releaseNavigation->setText(tr("News && updates"));
+    ui->actionMoreNews->setText(tr("News && updates"));
+    ui->actionCheckUpdate->setText(tr("Check for updates"));
+    ui->actionEditInstance->setText(tr("Manage instance"));
+    ui->actionKillInstance->setText(tr("Stop game"));
+    m_instanceMoreButton->setText(tr("More actions"));
+    m_newInstanceButton->setText(tr("New instance"));
+    m_newInstanceButton->setIcon(QIcon(":/icons/flat/scalable/new.svg"));
+    m_settingsButton->setText(tr("Settings"));
+    m_foldersButton->setText(tr("Folders"));
+    m_moreButton->setText(tr("Help && tools"));
+    updateLibraryCount();
 
     MinecraftAccountPtr defaultAccount = APPLICATION->accounts()->defaultAccount();
     if (defaultAccount) {
@@ -476,7 +520,312 @@ void MainWindow::retranslateUi()
     }
 }
 
-MainWindow::~MainWindow() {}
+void MainWindow::setupLibrary()
+{
+    auto* rail = new QWidget(ui->centralWidget);
+    rail->setObjectName("libraryRail");
+    rail->setFixedWidth(196);
+    auto* navigation = new QVBoxLayout(rail);
+    navigation->setContentsMargins(14, 20, 14, 16);
+    navigation->setSpacing(6);
+    ui->horizontalLayout->addWidget(rail);
+
+    auto* brand = new QWidget(rail);
+    auto* brandLayout = new QHBoxLayout(brand);
+    brandLayout->setContentsMargins(7, 0, 0, 0);
+    brandLayout->setSpacing(9);
+    auto* mark = new QLabel(brand);
+    mark->setPixmap(APPLICATION->logo().pixmap(QSize(30, 30), devicePixelRatioF()));
+    brandLayout->addWidget(mark);
+    auto* name = new QLabel("Embervale", brand);
+    name->setObjectName("libraryWordmark");
+    brandLayout->addWidget(name, 1);
+    navigation->addWidget(brand);
+    navigation->addSpacing(27);
+
+    const auto railButton = [rail, navigation](const char* name, const QIcon& icon, QAction* action = nullptr) {
+        auto* button = new QToolButton(rail);
+        button->setObjectName(name);
+        button->setProperty("libraryNav", true);
+        button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        button->setIconSize({ 17, 17 });
+        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        if (action) {
+            button->setDefaultAction(action);
+        }
+        if (!icon.isNull()) {
+            button->setIcon(icon);
+        }
+        navigation->addWidget(button);
+        return button;
+    };
+
+    m_browseModpacks = new QAction(QIcon(":/backgrounds/compass.svg"), QString(), this);
+    connect(m_browseModpacks, &QAction::triggered, this, [this] { addInstance({}, {}, "modrinth"); });
+    m_importInstance = new QAction(QIcon::fromTheme("export"), QString(), this);
+    connect(m_importInstance, &QAction::triggered, this, [this] { addInstance({}, {}, "import"); });
+
+    m_libraryButton = railButton("libraryHome", QIcon::fromTheme("centralmods"));
+    connect(m_libraryButton, &QToolButton::clicked, this, [this] {
+        showLibrary();
+        if (m_workspaces->currentWidget() != m_libraryPage) {
+            return;
+        }
+        m_librarySearch->clear();
+        view->setFocus();
+    });
+    m_createNavigation = railButton("libraryCreate", {}, ui->actionAddInstance);
+    m_browseNavigation = railButton("libraryBrowse", {}, m_browseModpacks);
+    m_importNavigation = railButton("libraryImport", {}, m_importInstance);
+    navigation->addStretch();
+    m_releaseNavigation = railButton("libraryReleases", QIcon::fromTheme("news"));
+    connect(m_releaseNavigation, &QToolButton::clicked, this, &MainWindow::showReleaseWorkspace);
+    m_foldersButton = railButton("libraryFolders", QIcon::fromTheme("viewfolder"));
+    m_foldersButton->setMenu(ui->foldersMenu);
+    m_foldersButton->setPopupMode(QToolButton::InstantPopup);
+    m_settingsButton = railButton("librarySettings", {}, ui->actionSettings);
+
+    auto* moreMenu = new QMenu(this);
+    moreMenu->addMenu(ui->fileMenu);
+    moreMenu->addMenu(ui->editMenu);
+    moreMenu->addMenu(ui->viewMenu);
+    moreMenu->addMenu(ui->helpMenu);
+    if (qgetenv("XDG_CURRENT_DESKTOP") == "gamescope") {
+        moreMenu->addAction(ui->actionCloseWindow);
+    }
+    m_moreButton = railButton("libraryMore", QIcon::fromTheme("help"));
+    m_moreButton->setMenu(moreMenu);
+    m_moreButton->setPopupMode(QToolButton::InstantPopup);
+
+    m_workspaces = new QStackedWidget(ui->centralWidget);
+    m_workspaces->setObjectName("embervaleWorkspaces");
+    ui->horizontalLayout->addWidget(m_workspaces, 1);
+    m_libraryPage = new QWidget(m_workspaces);
+    auto* content = m_libraryPage;
+    content->setObjectName("libraryContent");
+    auto* layout = new QVBoxLayout(content);
+    layout->setContentsMargins(28, 15, 28, 18);
+    layout->setSpacing(16);
+    m_workspaces->addWidget(content);
+
+    auto* header = new QHBoxLayout;
+    header->addStretch();
+    auto* accounts = new QToolButton(content);
+    accounts->setObjectName("libraryAccounts");
+    accounts->setDefaultAction(ui->actionAccountsButton);
+    accounts->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    accounts->setPopupMode(QToolButton::InstantPopup);
+    header->addWidget(accounts);
+    layout->addLayout(header);
+
+    auto* banner = new LibraryBanner(content);
+    auto* bannerLayout = new QVBoxLayout(banner);
+    bannerLayout->setContentsMargins(26, 20, 26, 22);
+    bannerLayout->setSpacing(12);
+    banner->setMinimumHeight(186);
+    auto* graphic = new QLabel(banner);
+    graphic->setPixmap(APPLICATION->logo().pixmap(QSize(26, 26), devicePixelRatioF()));
+    bannerLayout->addWidget(graphic, 0, Qt::AlignLeading);
+    m_heroTitle = new QLabel(banner);
+    m_heroTitle->setStyleSheet("color: #fff4ed; font-size: 31px; font-weight: 800;");
+    bannerLayout->addWidget(m_heroTitle);
+    auto* bannerActions = new QHBoxLayout;
+    bannerActions->setSpacing(8);
+    m_newInstanceButton = new QToolButton(banner);
+    m_newInstanceButton->setObjectName("libraryPrimary");
+    m_newInstanceButton->setDefaultAction(ui->actionAddInstance);
+    m_newInstanceButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+    bannerActions->addWidget(m_newInstanceButton);
+    auto* browse = new QToolButton(banner);
+    browse->setObjectName("librarySecondary");
+    browse->setDefaultAction(m_browseModpacks);
+    browse->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    bannerActions->addWidget(browse);
+    bannerActions->addStretch();
+    bannerLayout->addLayout(bannerActions);
+    layout->addWidget(banner);
+
+    auto* tools = new QHBoxLayout;
+    tools->setSpacing(10);
+    m_libraryTitle = new QLabel(content);
+    m_libraryTitle->setObjectName("libraryTitle");
+    tools->addWidget(m_libraryTitle);
+    m_libraryCount = new QLabel(content);
+    m_libraryCount->setObjectName("libraryCount");
+    tools->addWidget(m_libraryCount);
+    tools->addStretch();
+    m_librarySearch = new QLineEdit(content);
+    m_librarySearch->setObjectName("librarySearch");
+    m_librarySearch->setMaximumWidth(248);
+    m_librarySearch->setClearButtonEnabled(true);
+    m_librarySearch->addAction(QIcon(":/backgrounds/search.svg"), QLineEdit::LeadingPosition);
+    tools->addWidget(m_librarySearch, 1);
+    layout->addLayout(tools);
+
+    view->setObjectName("libraryGrid");
+    view->setMinimumHeight(120);
+    layout->addWidget(view, 1);
+    connect(m_librarySearch, &QLineEdit::textChanged, this, [this](const QString& text) {
+        const QString previous = APPLICATION->settings()->get("SelectedInstance").toString();
+        const bool searching = !text.trimmed().isEmpty();
+        if (searching) {
+            view->setSearchActive(true);
+        }
+        proxymodel->setSearchText(text);
+        if (!searching) {
+            view->setSearchActive(false);
+            setSelectedInstanceById(previous);
+        }
+        updateLibraryCount();
+    });
+    connect(proxymodel, &QAbstractItemModel::rowsInserted, this, &MainWindow::updateLibraryCount);
+    connect(proxymodel, &QAbstractItemModel::rowsRemoved, this, &MainWindow::updateLibraryCount);
+    connect(proxymodel, &QAbstractItemModel::modelReset, this, &MainWindow::updateLibraryCount);
+    connect(new QShortcut(QKeySequence::Find, this), &QShortcut::activated, this, [this] {
+        showLibrary();
+        if (m_workspaces->currentWidget() != m_libraryPage) {
+            return;
+        }
+        m_librarySearch->setFocus(Qt::ShortcutFocusReason);
+        m_librarySearch->selectAll();
+    });
+    showLibrary();
+}
+
+void MainWindow::updateLibraryCount()
+{
+    m_libraryCount->setText(locale().toString(proxymodel->rowCount()));
+}
+
+void MainWindow::showLibrary()
+{
+    showWorkspace(m_libraryPage, m_libraryButton);
+}
+
+bool MainWindow::showWorkspace(QWidget* workspace, QToolButton* navigation)
+{
+    if (m_operationWorkspace && workspace != m_operationWorkspace) {
+        return false;
+    }
+    auto* previous = m_workspaces->currentWidget();
+    if (m_settingsWorkspace && previous == m_settingsWorkspace && workspace != previous && !applySettings(true)) {
+        return false;
+    }
+
+    if (previous == m_libraryPage && workspace != previous) {
+        m_libraryToolBarVisible = !ui->instanceToolBar->isHidden();
+    }
+
+    if (m_workspaces->indexOf(workspace) == -1) {
+        m_workspaces->addWidget(workspace);
+    }
+    m_workspaces->setCurrentWidget(workspace);
+    ui->instanceToolBar->setVisible(workspace == m_libraryPage && m_libraryToolBarVisible);
+    ui->instanceToolBar->toggleViewAction()->setEnabled(workspace == m_libraryPage);
+
+    if (m_activeNavigation != navigation) {
+        const auto mark = [](QToolButton* button, bool active) {
+            if (button) {
+                button->setProperty("workspaceActive", active);
+                button->style()->unpolish(button);
+                button->style()->polish(button);
+                button->update();
+            }
+        };
+        mark(m_activeNavigation, false);
+        m_activeNavigation = navigation;
+        mark(m_activeNavigation, true);
+    }
+
+    if (previous != workspace) {
+        if (previous && previous == m_instanceWorkflow) {
+            m_instanceWorkflow = nullptr;
+            previous->deleteLater();
+        }
+        if (previous && previous == m_actionWorkspace) {
+            m_actionWorkspace = nullptr;
+            previous->deleteLater();
+        }
+    }
+    return true;
+}
+
+void MainWindow::showSettingsWorkspace(BasePageProvider* provider, const QString& page)
+{
+    if (m_settingsWorkspace) {
+        if (!page.isEmpty()) {
+            m_settingsWorkspace->selectPage(page);
+        }
+        return;
+    }
+    auto* workspace = new EmbervaleSettings(provider, page, EmbervaleSettings::Mode::Global, m_workspaces);
+    m_settingsWorkspace = workspace;
+    connect(workspace, &EmbervaleSettings::saveRequested, this, [this] { applySettings(false); });
+    connect(workspace, &EmbervaleSettings::backRequested, this, &MainWindow::showLibrary);
+    showWorkspace(workspace, m_settingsButton);
+}
+
+bool MainWindow::applySettings(bool closing)
+{
+    auto* workspace = m_settingsWorkspace;
+    const bool applied = closing ? workspace->prepareToClose() : workspace->saveAll();
+    if (!applied) {
+        return false;
+    }
+    if (closing) {
+        m_settingsWorkspace = nullptr;
+        workspace->deleteLater();
+    }
+    emit APPLICATION->globalSettingsApplied();
+    return true;
+}
+
+bool MainWindow::showInstanceWorkspace(InstanceWindow* workspace)
+{
+    connect(workspace, &InstanceWindow::backRequested, this, &MainWindow::showLibrary, Qt::UniqueConnection);
+    return showWorkspace(workspace, m_libraryButton);
+}
+
+bool MainWindow::showLogWorkspace(QWidget* workspace)
+{
+    return showWorkspace(workspace);
+}
+
+void MainWindow::removeWorkspace(QWidget* workspace)
+{
+    if (m_workspaces->currentWidget() == workspace) {
+        showLibrary();
+    }
+    m_workspaces->removeWidget(workspace);
+}
+
+void MainWindow::showReleaseWorkspace()
+{
+    if (!m_releaseWorkspace) {
+        m_releaseWorkspace = new EmbervaleReleases(m_workspaces);
+    }
+    showWorkspace(m_releaseWorkspace, m_releaseNavigation);
+}
+
+void MainWindow::showActionWorkspace(QDialog* workspace)
+{
+    workspace->setWindowFlags(Qt::Widget);
+    if (!showWorkspace(workspace, m_libraryButton)) {
+        workspace->deleteLater();
+        return;
+    }
+    m_actionWorkspace = workspace;
+    connect(workspace, &QDialog::finished, this, [this, workspace] {
+        if (m_actionWorkspace == workspace) {
+            showLibrary();
+        }
+    });
+}
+
+MainWindow::~MainWindow()
+{
+    delete ui;
+}
 
 QMenu* MainWindow::createPopupMenu()
 {
@@ -497,7 +846,6 @@ void MainWindow::lockToolbars(bool state)
 {
     ui->mainToolBar->setMovable(!state);
     ui->instanceToolBar->setMovable(!state);
-    ui->newsToolBar->setMovable(!state);
     APPLICATION->settings()->set("ToolbarsLocked", state);
 }
 
@@ -511,14 +859,12 @@ void MainWindow::konamiTriggered()
         ui->mainToolBar->setStyleSheet("");
         ui->instanceToolBar->setStyleSheet("");
         ui->centralWidget->setStyleSheet("");
-        ui->newsToolBar->setStyleSheet("");
         ui->statusBar->setStyleSheet("");
         qDebug() << "Super Secret Mode DEACTIVATED!";
     } else {
         ui->mainToolBar->setStyleSheet(stylesheet);
         ui->instanceToolBar->setStyleSheet("background-color: qlineargradient(spread:pad, x1:0, y1:0, x2:0, y2:1," + gradient);
         ui->centralWidget->setStyleSheet("background-color: qlineargradient(spread:pad, x1:0, y1:0, x2:1, y2:1," + gradient);
-        ui->newsToolBar->setStyleSheet(stylesheet);
         ui->statusBar->setStyleSheet(stylesheet);
         qDebug() << "Super Secret Mode ACTIVATED!";
     }
@@ -597,7 +943,7 @@ void MainWindow::showInstanceContextMenu(const QPoint& pos)
 void MainWindow::updateMainToolBar()
 {
     ui->menuBar->setVisible(APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());
-    ui->mainToolBar->setVisible(ui->menuBar->isNativeMenuBar() || !APPLICATION->settings()->get("MenuBarInsteadOfToolBar").toBool());
+    ui->mainToolBar->hide();
 }
 
 void MainWindow::updateLaunchButton()
@@ -717,15 +1063,13 @@ void MainWindow::repopulateAccountsMenu()
     ui->accountsMenu->addAction(ui->actionManageSkins);
     ui->accountsMenu->addAction(ui->actionManageAccounts);
 
-    accountsButtonMenu->addActions(ui->accountsMenu->actions());
-}
-
-void MainWindow::updatesAllowedChanged(bool allowed)
-{
-    if (!APPLICATION->updaterEnabled()) {
-        return;
+    if (!APPLICATION->capabilities().testFlag(Application::SupportsMSA)) {
+        auto* configureSignIn = new QAction(QIcon::fromTheme("settings"), tr("Configure Microsoft sign-in…"), accountsButtonMenu);
+        ui->accountsMenu->addAction(configureSignIn);
+        connect(configureSignIn, &QAction::triggered, this, [this] { APPLICATION->ShowGlobalSettings(this, "apis"); });
     }
-    ui->actionCheckUpdate->setEnabled(allowed);
+
+    accountsButtonMenu->addActions(ui->accountsMenu->actions());
 }
 
 /*
@@ -788,6 +1132,7 @@ bool MainWindow::eventFilter(QObject* obj, QEvent* ev)
                     return true;
                     */
                 case Qt::Key_Delete:
+                case Qt::Key_Backspace:
                     on_actionDeleteInstance_triggered();
                     return true;
                 case Qt::Key_F5:
@@ -802,26 +1147,6 @@ bool MainWindow::eventFilter(QObject* obj, QEvent* ev)
         }
     }
     return QMainWindow::eventFilter(obj, ev);
-}
-
-void MainWindow::updateNewsLabel()
-{
-    if (m_newsChecker->isLoadingNews()) {
-        newsLabel->setText(tr("Loading news..."));
-        newsLabel->setEnabled(false);
-        ui->actionMoreNews->setVisible(false);
-    } else {
-        QList<NewsEntryPtr> entries = m_newsChecker->getNewsEntries();
-        if (entries.length() > 0) {
-            newsLabel->setText(entries[0]->title);
-            newsLabel->setEnabled(true);
-            ui->actionMoreNews->setVisible(true);
-        } else {
-            newsLabel->setText(tr("No news available."));
-            newsLabel->setEnabled(false);
-            ui->actionMoreNews->setVisible(false);
-        }
-    }
 }
 
 void MainWindow::onCatToggled(bool state)
@@ -852,46 +1177,88 @@ void MainWindow::updateCatState()
     setCatBackground(catVisible);
 }
 
-void MainWindow::runModalTask(Task* task)
+void MainWindow::runInstanceOperation(Task* task)
 {
-    connect(task, &Task::failed, this,
-            [this](QString reason) { CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show(); });
-    connect(task, &Task::succeeded, this, [this, task]() {
-        QStringList warnings = task->warnings();
-        if (warnings.count()) {
-            CustomMessageBox::selectable(this, tr("Warnings"), warnings.join('\n'), QMessageBox::Warning)->show();
+    if (!task->isFinished()) {
+        auto* workspace = new QWidget(m_workspaces);
+        auto* layout = new QVBoxLayout(workspace);
+        layout->setContentsMargins(26, 22, 26, 20);
+        layout->setSpacing(14);
+        auto* heading = new QLabel(tr("Preparing your instance"), workspace);
+        heading->setObjectName("operationHeading");
+        layout->addWidget(heading);
+        auto* card = new QFrame(workspace);
+        card->setObjectName("operationCard");
+        auto* cardLayout = new QVBoxLayout(card);
+        cardLayout->setContentsMargins(16, 12, 16, 12);
+        auto* progress = new ProgressWidget(card);
+        cardLayout->addWidget(progress);
+        auto* cancel = new QPushButton(tr("Cancel"), card);
+        cancel->setEnabled(task->canAbort());
+        cardLayout->addWidget(cancel, 0, Qt::AlignTrailing);
+        layout->addWidget(card);
+        layout->addStretch();
+
+        if (!showWorkspace(workspace)) {
+            workspace->deleteLater();
+            return;
         }
-    });
-    ProgressDialog loadDialog(this);
-    loadDialog.showSkipButton();
-    loadDialog.execWithTask(task);
+        m_operationWorkspace = workspace;
+        m_libraryButton->parentWidget()->setEnabled(false);
+        connect(cancel, &QPushButton::clicked, task, &Task::abort);
+        connect(task, &Task::abortStatusChanged, cancel, &QPushButton::setEnabled);
+        connect(task, &Task::abortButtonTextChanged, cancel, &QPushButton::setText);
+        QEventLoop completion;
+        connect(task, &Task::finished, &completion, &QEventLoop::quit);
+        progress->start(task);
+        if (!task->isFinished()) {
+            completion.exec();
+        }
+        m_operationWorkspace = nullptr;
+        m_libraryButton->parentWidget()->setEnabled(true);
+        removeWorkspace(workspace);
+        workspace->deleteLater();
+    }
+    if (task->getState() == Task::State::Failed) {
+        CustomMessageBox::selectable(this, tr("Instance operation failed"), task->failReason(), QMessageBox::Critical)->show();
+    } else if (task->wasSuccessful() && !task->warnings().isEmpty()) {
+        CustomMessageBox::selectable(this, tr("Instance warnings"), task->warnings().join('\n'), QMessageBox::Warning)->show();
+    }
 }
 
 void MainWindow::instanceFromInstanceTask(InstanceTask* rawTask)
 {
     unique_qobject_ptr<Task> task(APPLICATION->instances()->wrapInstanceTask(rawTask));
-    runModalTask(task.get());
+    runInstanceOperation(task.get());
 }
 
 void MainWindow::on_actionCopyInstance_triggered()
 {
-    if (!m_selectedInstance)
+    if (!m_selectedInstance || m_operationWorkspace)
         return;
 
-    CopyInstanceDialog copyInstDlg(m_selectedInstance, this);
-    if (!copyInstDlg.exec())
-        return;
-
-    auto copyTask = new InstanceCopyTask(m_selectedInstance, copyInstDlg.getChosenOptions());
-    copyTask->setName(copyInstDlg.instName());
-    copyTask->setGroup(copyInstDlg.instGroup());
-    copyTask->setIcon(copyInstDlg.iconKey());
-    unique_qobject_ptr<Task> task(APPLICATION->instances()->wrapInstanceTask(copyTask));
-    runModalTask(task.get());
+    const QString id = m_selectedInstance->id();
+    auto* dialog = new CopyInstanceDialog(m_selectedInstance, this);
+    dialog->layout()->setSizeConstraint(QLayout::SetDefaultConstraint);
+    connect(dialog, &QDialog::accepted, this, [this, dialog, id] {
+        auto* original = APPLICATION->instances()->getInstanceById(id);
+        if (!original) {
+            return;
+        }
+        auto* task = new InstanceCopyTask(original, dialog->getChosenOptions());
+        task->setName(dialog->instName());
+        task->setGroup(dialog->instGroup());
+        task->setIcon(dialog->iconKey());
+        instanceFromInstanceTask(task);
+    });
+    showActionWorkspace(dialog);
 }
 
-void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& extra_info)
+void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& extra_info, const QString& initialPage)
 {
+    if (m_operationWorkspace) {
+        return;
+    }
     QString groupName;
     do {
         QObject* obj = sender();
@@ -910,17 +1277,33 @@ void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& e
         groupName = APPLICATION->settings()->get("LastUsedGroupForNewInstance").toString();
     }
 
-    NewInstanceDialog newInstDlg(groupName, url, extra_info, this);
-    if (!newInstDlg.exec())
-        return;
-
-    APPLICATION->settings()->set("LastUsedGroupForNewInstance", newInstDlg.instGroup());
-    APPLICATION->settings()->set("LastUsedInstDirForNewInstance", newInstDlg.instDir());
-
-    InstanceTask* creationTask = newInstDlg.extractTask();
-    if (creationTask) {
-        instanceFromInstanceTask(creationTask);
+    auto workflow = NewInstanceDialog::Workflow::Create;
+    auto* navigation = m_createNavigation;
+    if (initialPage == "modrinth" || QUrl(url).scheme().compare("modrinth", Qt::CaseInsensitive) == 0) {
+        workflow = NewInstanceDialog::Workflow::Browse;
+        navigation = m_browseNavigation;
+    } else if (initialPage == "import" || !url.isEmpty()) {
+        workflow = NewInstanceDialog::Workflow::Import;
+        navigation = m_importNavigation;
     }
+    auto* dialog = new NewInstanceDialog(groupName, url, extra_info, m_workspaces, workflow);
+    if (!showWorkspace(dialog, navigation)) {
+        dialog->deleteLater();
+        return;
+    }
+    m_instanceWorkflow = dialog;
+    connect(dialog, &QDialog::accepted, this, [this, dialog] {
+        APPLICATION->settings()->set("LastUsedGroupForNewInstance", dialog->instGroup());
+        APPLICATION->settings()->set("LastUsedInstDirForNewInstance", dialog->instDir());
+        auto* task = dialog->extractTask();
+        m_instanceWorkflow = nullptr;
+        removeWorkspace(dialog);
+        if (task) {
+            instanceFromInstanceTask(task);
+        }
+        dialog->deleteLater();
+    });
+    connect(dialog, &QDialog::rejected, this, &MainWindow::showLibrary);
 }
 
 void MainWindow::on_actionAddInstance_triggered()
@@ -953,7 +1336,7 @@ void MainWindow::processURLs(QList<QUrl> urls)
                 } else {
                     CustomMessageBox::selectable(
                         this, tr("Error"),
-                        tr("Unsupported Modrinth link.\n\nPrism Launcher currently only supports modpack links such as "
+                        tr("Unsupported Modrinth link.\n\nEmbervale supports modpack links such as "
                            "modrinth://modpack/fabulously-optimized."),
                         QMessageBox::Critical)
                         ->show();
@@ -1398,10 +1781,9 @@ void MainWindow::refreshInstances()
 
 void MainWindow::checkForUpdates()
 {
-    if (APPLICATION->updaterEnabled()) {
-        APPLICATION->triggerUpdateCheck();
-    } else {
-        qWarning() << "Updater not set up. Cannot check for updates.";
+    showReleaseWorkspace();
+    if (m_workspaces->currentWidget() == m_releaseWorkspace) {
+        m_releaseWorkspace->checkForUpdates();
     }
 }
 
@@ -1419,9 +1801,6 @@ void MainWindow::globalSettingsClosed()
     updateThemeMenu();
     updateStatusCenter();
     updateCatState();
-    // This needs to be done to prevent UI elements disappearing in the event the config is changed
-    // but Prism Launcher exits abnormally, causing the window state to never be saved:
-    APPLICATION->settings()->set("MainWindowState", QString::fromUtf8(saveState().toBase64()));
     update();
 }
 
@@ -1445,8 +1824,7 @@ void MainWindow::on_actionManageSkins_triggered()
     auto account = APPLICATION->accounts()->defaultAccount();
 
     if (account && (account->accountType() == AccountType::MSA) && !account->isActive()) {
-        SkinManageDialog dialog(this, account);
-        dialog.exec();
+        showActionWorkspace(new SkinManageDialog(this, account));
     }
 }
 
@@ -1504,17 +1882,7 @@ void MainWindow::on_actionOpenWiki_triggered()
 
 void MainWindow::on_actionMoreNews_triggered()
 {
-    auto entries = m_newsChecker->getNewsEntries();
-    NewsDialog news_dialog(entries, this);
-    news_dialog.exec();
-}
-
-void MainWindow::newsButtonClicked()
-{
-    auto entries = m_newsChecker->getNewsEntries();
-    NewsDialog news_dialog(entries, this);
-    news_dialog.toggleArticleList();
-    news_dialog.exec();
+    showReleaseWorkspace();
 }
 
 void MainWindow::onCatChanged(int)
@@ -1524,8 +1892,7 @@ void MainWindow::onCatChanged(int)
 
 void MainWindow::on_actionAbout_triggered()
 {
-    AboutDialog dialog(this);
-    dialog.exec();
+    showActionWorkspace(new AboutDialog(this));
 }
 
 void MainWindow::on_actionDeleteInstance_triggered()
@@ -1575,16 +1942,14 @@ void MainWindow::on_actionDeleteInstance_triggered()
 void MainWindow::on_actionExportInstanceZip_triggered()
 {
     if (m_selectedInstance) {
-        ExportInstanceDialog dlg(m_selectedInstance, this);
-        dlg.exec();
+        showActionWorkspace(new ExportInstanceDialog(m_selectedInstance, this));
     }
 }
 
 void MainWindow::on_actionExportInstanceMrPack_triggered()
 {
     if (m_selectedInstance) {
-        ExportPackDialog dlg(m_selectedInstance, this);
-        dlg.exec();
+        showActionWorkspace(new ExportPackDialog(m_selectedInstance, this));
     }
 }
 
@@ -1598,8 +1963,7 @@ void MainWindow::on_actionExportInstanceFlamePack_triggered()
             msgBox.exec();
             return;
         }
-        ExportPackDialog dlg(m_selectedInstance, this, ModPlatform::ResourceProvider::FLAME);
-        dlg.exec();
+        showActionWorkspace(new ExportPackDialog(m_selectedInstance, this, ModPlatform::ResourceProvider::FLAME));
     }
 }
 
@@ -1620,6 +1984,21 @@ void MainWindow::on_actionViewSelectedInstFolder_triggered()
 
 void MainWindow::closeEvent(QCloseEvent* event)
 {
+    if (m_operationWorkspace) {
+        event->ignore();
+        return;
+    }
+    showLibrary();
+    if (m_workspaces->currentWidget() != m_libraryPage) {
+        event->ignore();
+        return;
+    }
+    for (auto* workspace : m_workspaces->findChildren<InstanceWindow*>(QString(), Qt::FindDirectChildrenOnly)) {
+        if (!workspace->close()) {
+            event->ignore();
+            return;
+        }
+    }
     // Save the window state and geometry.
     APPLICATION->settings()->set("MainWindowState", QString::fromUtf8(saveState().toBase64()));
     APPLICATION->settings()->set("MainWindowGeometry", QString::fromUtf8(saveGeometry().toBase64()));
@@ -1701,17 +2080,11 @@ void MainWindow::startTask(Task* task)
 
 void MainWindow::instanceChanged(const QModelIndex& current, [[maybe_unused]] const QModelIndex& previous)
 {
-    if (!current.isValid()) {
-        APPLICATION->settings()->set("SelectedInstance", QString());
-        selectionBad();
-        return;
-    }
-    if (m_selectedInstance) {
-        disconnect(m_selectedInstance, &BaseInstance::runningStatusChanged, this, &MainWindow::refreshCurrentInstance);
-        disconnect(m_selectedInstance, &BaseInstance::profilerChanged, this, &MainWindow::refreshCurrentInstance);
-    }
-    QString id = current.data(InstanceList::InstanceIDRole).toString();
-    m_selectedInstance = APPLICATION->instances()->getInstanceById(id);
+    disconnect(m_runningStatusConnection);
+    disconnect(m_profilerConnection);
+    m_selectedInstance = current.isValid()
+        ? APPLICATION->instances()->getInstanceById(current.data(InstanceList::InstanceIDRole).toString())
+        : nullptr;
     if (m_selectedInstance) {
         ui->instanceToolBar->setEnabled(true);
         setInstanceActionsEnabled(true);
@@ -1726,12 +2099,16 @@ void MainWindow::instanceChanged(const QModelIndex& current, [[maybe_unused]] co
 
         updateLaunchButton();
 
-        APPLICATION->settings()->set("SelectedInstance", m_selectedInstance->id());
+        if (!view->isSearching()) {
+            APPLICATION->settings()->set("SelectedInstance", m_selectedInstance->id());
+        }
 
-        connect(m_selectedInstance, &BaseInstance::runningStatusChanged, this, &MainWindow::refreshCurrentInstance);
-        connect(m_selectedInstance, &BaseInstance::profilerChanged, this, &MainWindow::refreshCurrentInstance);
+        m_runningStatusConnection = connect(m_selectedInstance, &BaseInstance::runningStatusChanged, this, &MainWindow::refreshCurrentInstance);
+        m_profilerConnection = connect(m_selectedInstance, &BaseInstance::profilerChanged, this, &MainWindow::refreshCurrentInstance);
     } else {
-        APPLICATION->settings()->set("SelectedInstance", QString());
+        if (!view->isSearching()) {
+            APPLICATION->settings()->set("SelectedInstance", QString());
+        }
         selectionBad();
         return;
     }
@@ -1739,6 +2116,7 @@ void MainWindow::instanceChanged(const QModelIndex& current, [[maybe_unused]] co
 
 void MainWindow::instanceSelectRequest(QString id)
 {
+    m_librarySearch->clear();
     setSelectedInstanceById(id);
 }
 
@@ -1765,7 +2143,9 @@ void MainWindow::selectionBad()
     updateInstanceToolIcon("default");
 
     // ...and then see if we can enable the previously selected instance
-    setSelectedInstanceById(APPLICATION->settings()->get("SelectedInstance").toString());
+    if (!view->isSearching()) {
+        setSelectedInstanceById(APPLICATION->settings()->get("SelectedInstance").toString());
+    }
 }
 
 void MainWindow::checkInstancePathForProblems()
@@ -1815,6 +2195,10 @@ void MainWindow::updateStatusCenter()
 // Actions that also require other conditions (e.g. a running instance) won't be changed.
 void MainWindow::setInstanceActionsEnabled(bool enabled)
 {
+    ui->actionLaunchInstance->setEnabled(enabled);
+    ui->actionKillInstance->setEnabled(enabled);
+    ui->actionRenameInstance->setEnabled(enabled);
+    ui->actionChangeInstIcon->setEnabled(enabled);
     ui->actionEditInstance->setEnabled(enabled);
     ui->actionChangeInstGroup->setEnabled(enabled);
     ui->actionViewSelectedInstFolder->setEnabled(enabled);

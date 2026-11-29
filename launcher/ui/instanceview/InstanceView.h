@@ -78,7 +78,10 @@ class InstanceView : public QAbstractItemView {
     virtual QRegion visualRegionForSelection(const QItemSelection& selection) const override;
 
     int spacing() const { return m_spacing; };
+    static constexpr int CardWidth = 194;
     void setPaintCat(bool visible);
+    void setSearchActive(bool active);
+    bool isSearching() const { return m_searchActive; }
 
    public slots:
     virtual void updateGeometries() override;
@@ -118,14 +121,14 @@ class InstanceView : public QAbstractItemView {
     QList<VisualGroup*> m_groups;
 
     visibilityFunction m_fVisibility;
+    bool m_searchActive = false;
 
     // geometry
     int m_leftMargin = 5;
     int m_rightMargin = 5;
     int m_bottomMargin = 5;
     int m_categoryMargin = 5;
-    int m_spacing = 5;
-    int m_itemWidth = 100;
+    int m_spacing = 9;
     int m_currentItemsPerRow = -1;
     int m_currentCursorColumn = -1;
     mutable QCache<int, QRect> m_geometryCache;
@@ -135,7 +138,7 @@ class InstanceView : public QAbstractItemView {
     QPoint m_pressedPosition;
     QPersistentModelIndex m_pressedIndex;
     bool m_pressedAlreadySelected;
-    VisualGroup* m_pressedCategory;
+    VisualGroup* m_pressedCategory = nullptr;
     QItemSelectionModel::SelectionFlag m_ctrlDragSelectionFlag;
     QPoint m_lastDragPosition;
 

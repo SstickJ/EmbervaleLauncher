@@ -1,4 +1,6 @@
 #include <QCloseEvent>
+#include <QLabel>
+#include <QVBoxLayout>
 
 #include "ViewLogWindow.h"
 
@@ -10,12 +12,19 @@ ViewLogWindow::ViewLogWindow(QWidget* parent)
     setAttribute(Qt::WA_DeleteOnClose);
     setWindowIcon(QIcon::fromTheme("log"));
     setWindowTitle(tr("View Launcher Logs"));
-    setCentralWidget(m_page);
-    setMinimumSize(m_page->size());
-    setContentsMargins(6, 6, 0, 6);  // the "Other Logs" instance page has 6px padding on the right,
-                                     // to have equal padding in all directions in the dialog we add it to all other sides.
+    setWindowFlags(parent ? Qt::Widget : Qt::Window);
+    auto* workspace = new QWidget(this);
+    auto* layout = new QVBoxLayout(workspace);
+    layout->setContentsMargins(24, 18, 24, 16);
+    auto* title = new QLabel(tr("Launcher logs"), workspace);
+    title->setStyleSheet("font-size: 28px; font-weight: 700;");
+    layout->addWidget(title);
+    layout->addWidget(m_page, 1);
+    setCentralWidget(workspace);
     m_page->opened();
-    show();
+    if (!parent) {
+        show();
+    }
 }
 
 void ViewLogWindow::closeEvent(QCloseEvent* event)
