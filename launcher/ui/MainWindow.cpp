@@ -70,6 +70,7 @@
 #include <QMenuBar>
 #include <QMessageBox>
 #include <QPainter>
+#include <QResizeEvent>
 #include <QPainterPath>
 #include <QPixmap>
 #include <QProgressDialog>
@@ -477,7 +478,7 @@ void MainWindow::retranslateUi()
     }
 
     ui->retranslateUi(this);
-    m_libraryTitle->setText(tr("Your instances"));
+    m_libraryTitle->setText(tr("Library"));
     m_heroTitle->setText(tr("Minecraft Java Edition"));
     m_librarySearch->setPlaceholderText(tr("Search instances"));
 #ifndef QT_NO_ACCESSIBILITY
@@ -494,11 +495,18 @@ void MainWindow::retranslateUi()
     ui->actionKillInstance->setText(tr("Stop game"));
     m_instanceMoreButton->setText(tr("More actions"));
     m_newInstanceButton->setText(tr("New instance"));
-    m_newInstanceButton->setIcon(QIcon(":/icons/flat/scalable/new.svg"));
     m_settingsButton->setText(tr("Settings"));
     m_foldersButton->setText(tr("Folders"));
     m_moreButton->setText(tr("Help && tools"));
+    for (auto* button : m_libraryRail->findChildren<QToolButton*>(QString(), Qt::FindDirectChildrenOnly)) {
+        const auto label = QString(button->text()).replace("&&", "&");
+        button->setToolTip(label);
+#ifndef QT_NO_ACCESSIBILITY
+        button->setAccessibleName(label);
+#endif
+    }
     updateLibraryCount();
+    updateLibraryLayout();
 
     MinecraftAccountPtr defaultAccount = APPLICATION->accounts()->defaultAccount();
     if (defaultAccount) {
@@ -522,9 +530,9 @@ void MainWindow::retranslateUi()
 
 void MainWindow::setupLibrary()
 {
-    auto* rail = new QWidget(ui->centralWidget);
+    auto* rail = m_libraryRail = new QWidget(ui->centralWidget);
     rail->setObjectName("libraryRail");
-    rail->setFixedWidth(196);
+    rail->setFixedWidth(202);
     auto* navigation = new QVBoxLayout(rail);
     navigation->setContentsMargins(14, 20, 14, 16);
     navigation->setSpacing(6);
@@ -539,15 +547,17 @@ void MainWindow::setupLibrary()
     brandLayout->addWidget(mark);
     auto* name = new QLabel("Embervale", brand);
     name->setObjectName("libraryWordmark");
+    m_libraryWordmark = name;
     brandLayout->addWidget(name, 1);
     navigation->addWidget(brand);
-    navigation->addSpacing(27);
+    navigation->addSpacing(22);
 
     const auto railButton = [rail, navigation](const char* name, const QIcon& icon, QAction* action = nullptr) {
         auto* button = new QToolButton(rail);
         button->setObjectName(name);
         button->setProperty("libraryNav", true);
         button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        button->setFocusPolicy(Qt::StrongFocus);
         button->setIconSize({ 17, 17 });
         button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
         if (action) {
@@ -606,54 +616,47 @@ void MainWindow::setupLibrary()
     m_workspaces->addWidget(content);
 
     auto* header = new QHBoxLayout;
+    header->setSpacing(10);
+    m_libraryTitle = new QLabel(content);
+    m_libraryTitle->setObjectName("libraryTitle");
+    header->addWidget(m_libraryTitle);
     header->addStretch();
-    auto* accounts = new QToolButton(content);
+
+    auto* accounts = m_libraryAccounts = new QToolButton(content);
     accounts->setObjectName("libraryAccounts");
     accounts->setDefaultAction(ui->actionAccountsButton);
     accounts->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
     accounts->setPopupMode(QToolButton::InstantPopup);
+    accounts->setFocusPolicy(Qt::StrongFocus);
     header->addWidget(accounts);
-    layout->addLayout(header);
 
-    auto* banner = new LibraryBanner(content);
-    auto* bannerLayout = new QVBoxLayout(banner);
-    bannerLayout->setContentsMargins(26, 20, 26, 22);
-    bannerLayout->setSpacing(12);
-    banner->setMinimumHeight(186);
-    auto* graphic = new QLabel(banner);
-    graphic->setPixmap(APPLICATION->logo().pixmap(QSize(26, 26), devicePixelRatioF()));
-    bannerLayout->addWidget(graphic, 0, Qt::AlignLeading);
-    m_heroTitle = new QLabel(banner);
-    m_heroTitle->setStyleSheet("color: #fff4ed; font-size: 31px; font-weight: 800;");
-    bannerLayout->addWidget(m_heroTitle);
-    auto* bannerActions = new QHBoxLayout;
-    bannerActions->setSpacing(8);
-    m_newInstanceButton = new QToolButton(banner);
+    m_newInstanceButton = new QToolButton(content);
     m_newInstanceButton->setObjectName("libraryPrimary");
     m_newInstanceButton->setDefaultAction(ui->actionAddInstance);
-    m_newInstanceButton->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
-    bannerActions->addWidget(m_newInstanceButton);
-    auto* browse = new QToolButton(banner);
-    browse->setObjectName("librarySecondary");
-    browse->setDefaultAction(m_browseModpacks);
-    browse->setToolButtonStyle(Qt::ToolButtonTextOnly);
-    bannerActions->addWidget(browse);
-    bannerActions->addStretch();
-    bannerLayout->addLayout(bannerActions);
+    m_newInstanceButton->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    m_newInstanceButton->setFocusPolicy(Qt::StrongFocus);
+    header->addWidget(m_newInstanceButton);
+    layout->addLayout(header);
+
+    auto* banner = m_libraryBanner = new LibraryBanner(content);
+    auto* bannerLayout = new QVBoxLayout(banner);
+    bannerLayout->setContentsMargins(24, 14, 24, 16);
+    banner->setFixedHeight(120);
+    bannerLayout->addStretch();
+    m_heroTitle = new QLabel(banner);
+    m_heroTitle->setObjectName("libraryArtworkTitle");
+    bannerLayout->addWidget(m_heroTitle);
     layout->addWidget(banner);
 
     auto* tools = new QHBoxLayout;
-    tools->setSpacing(10);
-    m_libraryTitle = new QLabel(content);
-    m_libraryTitle->setObjectName("libraryTitle");
-    tools->addWidget(m_libraryTitle);
+    tools->setSpacing(12);
     m_libraryCount = new QLabel(content);
     m_libraryCount->setObjectName("libraryCount");
     tools->addWidget(m_libraryCount);
     tools->addStretch();
     m_librarySearch = new QLineEdit(content);
     m_librarySearch->setObjectName("librarySearch");
-    m_librarySearch->setMaximumWidth(248);
+    m_librarySearch->setMaximumWidth(292);
     m_librarySearch->setClearButtonEnabled(true);
     m_librarySearch->addAction(QIcon(":/backgrounds/search.svg"), QLineEdit::LeadingPosition);
     tools->addWidget(m_librarySearch, 1);
@@ -691,7 +694,8 @@ void MainWindow::setupLibrary()
 
 void MainWindow::updateLibraryCount()
 {
-    m_libraryCount->setText(locale().toString(proxymodel->rowCount()));
+    const auto count = proxymodel->rowCount();
+    m_libraryCount->setText(count == 1 ? tr("1 instance") : tr("%1 instances").arg(locale().toString(count)));
 }
 
 void MainWindow::showLibrary()
@@ -2014,6 +2018,31 @@ void MainWindow::closeEvent(QCloseEvent* event)
     APPLICATION->settings()->set("MainWindowGeometry", QString::fromUtf8(saveGeometry().toBase64()));
     event->accept();
     emit isClosing();
+}
+
+void MainWindow::resizeEvent(QResizeEvent* event)
+{
+    QMainWindow::resizeEvent(event);
+    updateLibraryLayout();
+}
+
+void MainWindow::updateLibraryLayout()
+{
+    if (!m_libraryRail || !m_libraryBanner) {
+        return;
+    }
+    const bool compact = width() < 1080;
+    if (m_compactLibraryRail != compact) {
+        m_compactLibraryRail = compact;
+        m_libraryRail->setFixedWidth(compact ? 64 : 202);
+        m_libraryWordmark->setVisible(!compact);
+        m_libraryRail->layout()->setContentsMargins(compact ? 8 : 14, 20, compact ? 8 : 14, 16);
+        for (auto* button : m_libraryRail->findChildren<QToolButton*>(QString(), Qt::FindDirectChildrenOnly)) {
+            button->setToolButtonStyle(compact ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
+        }
+        m_libraryAccounts->setToolButtonStyle(compact ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
+    }
+    m_libraryBanner->setVisible(height() >= 620);
 }
 
 void MainWindow::changeEvent(QEvent* event)

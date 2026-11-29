@@ -16,16 +16,18 @@ QLabel#libraryWordmark {
     font-size: 18px;
     font-weight: 700;
 }
-QLabel#libraryTitle {
-    font-size: 22px;
+QLabel#libraryTitle, QLabel#operationHeading {
+    font-size: 30px;
     font-weight: 700;
 }
+QLabel#libraryArtworkTitle {
+    color: #fff4ed;
+    font-size: 22px;
+    font-weight: 650;
+}
 QLabel#libraryCount {
-    background: palette(alternate-base);
-    border: 1px solid palette(mid);
-    border-radius: 9px;
     color: palette(placeholder-text);
-    padding: 2px 7px;
+    font-weight: 600;
 }
 QAbstractItemView#libraryGrid {
     background: palette(window);
@@ -33,8 +35,8 @@ QAbstractItemView#libraryGrid {
 }
 QToolBar#instanceToolBar {
     border-left: 1px solid palette(mid);
-    padding: 8px;
-    spacing: 4px;
+    padding: 12px;
+    spacing: 7px;
 }
 QToolBar::separator {
     background: palette(mid);
@@ -44,10 +46,6 @@ QToolBar::separator {
 }
 QWidget#nameLabel QTextEdit {
     font-size: 14px;
-    font-weight: 700;
-}
-QLabel#operationHeading {
-    font-size: 28px;
     font-weight: 700;
 }
 QFrame#operationCard {
@@ -136,24 +134,23 @@ QToolButton[libraryNav="true"] {
     padding: 3px 10px;
     text-align: left;
 }
-QToolButton[libraryNav="true"]:hover, QToolButton[libraryNav="true"]:pressed {
+QToolButton[libraryNav="true"]:hover:enabled, QToolButton[libraryNav="true"]:pressed:enabled {
     background: palette(alternate-base);
 }
-QToolButton[libraryNav="true"][workspaceActive="true"], QToolBar#instanceToolBar QToolButton#actionLaunchInstance:enabled {
+QToolButton[libraryNav="true"][workspaceActive="true"]:enabled, QToolBar#instanceToolBar QToolButton#actionLaunchInstance:enabled {
     background: palette(button);
-    border: 1px solid palette(mid);
     color: palette(link);
     font-weight: 700;
 }
 QToolButton[libraryNav="true"]:focus:enabled, QToolBar#instanceToolBar QToolButton:focus:enabled {
     border: 1px solid palette(highlight);
 }
-QToolButton#libraryAccounts, QToolButton#libraryPrimary, QToolButton#librarySecondary {
+QToolButton#libraryAccounts, QToolButton#libraryPrimary {
     font-size: 13px;
     min-height: 23px;
     padding: 5px 13px;
 }
-QToolButton#libraryPrimary, QToolButton#librarySecondary {
+QToolButton#libraryPrimary {
     font-weight: 700;
 }
 QToolBar#instanceToolBar QToolButton {
@@ -176,7 +173,8 @@ QLineEdit, QComboBox, QAbstractSpinBox {
     selection-color: palette(highlighted-text);
 }
 QLineEdit#librarySearch {
-    min-height: 24px;
+    min-height: 26px;
+    border-radius: 10px;
 }
 QLineEdit:focus, QComboBox:focus, QComboBox:on, QAbstractSpinBox:focus {
     border-color: palette(highlight);
@@ -352,6 +350,22 @@ QTabBar::tab:selected {
     color: palette(link);
 }
 QTabBar::tab:focus {
+    border-color: palette(highlight);
+}
+QTabBar#instanceSourceTabs::tab {
+    background: transparent;
+    border-bottom-width: 2px;
+    border-radius: 0;
+    padding: 7px 11px;
+}
+QTabBar#instanceSourceTabs::tab:selected {
+    border-bottom-color: palette(highlight);
+    font-weight: 700;
+}
+QTabBar#instanceSourceTabs::tab:hover:enabled {
+    background: palette(alternate-base);
+}
+QTabBar#instanceSourceTabs::tab:focus:enabled {
     border-color: palette(highlight);
 }
 QTabBar::tab:disabled {

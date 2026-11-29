@@ -80,6 +80,7 @@ class MainWindow : public QMainWindow {
     bool eventFilter(QObject* obj, QEvent* ev) override;
     void closeEvent(QCloseEvent* event) override;
     void changeEvent(QEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
     void checkInstancePathForProblems();
     void processURLs(QList<QUrl> urls);
@@ -225,6 +226,7 @@ class MainWindow : public QMainWindow {
 
    private:
     void retranslateUi();
+    void updateLibraryLayout();
     void setupLibrary();
     void updateLibraryCount();
     void showLibrary();
@@ -255,6 +257,11 @@ class MainWindow : public QMainWindow {
     InstanceProxyModel* proxymodel = nullptr;
     QStackedWidget* m_workspaces = nullptr;
     QWidget* m_libraryPage = nullptr;
+    QWidget* m_libraryRail = nullptr;
+    QWidget* m_libraryBanner = nullptr;
+    QLabel* m_libraryWordmark = nullptr;
+    QToolButton* m_libraryAccounts = nullptr;
+    bool m_compactLibraryRail = false;
     EmbervaleSettings* m_settingsWorkspace = nullptr;
     NewInstanceDialog* m_instanceWorkflow = nullptr;
     EmbervaleReleases* m_releaseWorkspace = nullptr;

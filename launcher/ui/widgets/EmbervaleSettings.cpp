@@ -87,8 +87,9 @@ void EmbervaleSettings::buildLayout()
             border: 1px solid palette(mid);
             border-radius: 12px;
         }
-        QLabel#settingsTitle { font-size: 24px; font-weight: 750; }
-        QLabel#settingsPageTitle { font-size: 28px; font-weight: 750; }
+        QWidget#settingsLinks { background: palette(base); }
+        QLabel#settingsTitle { font-size: 30px; font-weight: 700; }
+        QLabel#settingsPageTitle { font-size: 24px; font-weight: 700; }
         QLabel#settingsCategory {
             color: palette(placeholder-text);
             font-weight: 700;
@@ -117,7 +118,7 @@ void EmbervaleSettings::buildLayout()
     )"));
 
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(22, 16, 22, 16);
+    root->setContentsMargins(28, 20, 28, 20);
     root->setSpacing(14);
     m_title = new QLabel(this);
     m_title->setTextFormat(Qt::PlainText);
@@ -125,7 +126,7 @@ void EmbervaleSettings::buildLayout()
     root->addWidget(m_title);
 
     auto* body = new QHBoxLayout;
-    body->setSpacing(20);
+    body->setSpacing(24);
     root->addLayout(body, 1);
     auto* rail = new QFrame(this);
     rail->setObjectName("settingsRail");
@@ -135,13 +136,15 @@ void EmbervaleSettings::buildLayout()
     navigation->setFrameShape(QFrame::NoFrame);
     navigation->setWidgetResizable(true);
     auto* links = new QWidget;
+    links->setObjectName("settingsLinks");
     m_groupRow = new QVBoxLayout(links);
     m_groupRow->setContentsMargins(0, 0, 0, 0);
     m_groupRow->setSpacing(4);
     m_groupRow->addStretch();
     navigation->setWidget(links);
     railLayout->addWidget(navigation);
-    rail->setFixedWidth(184);
+    rail->setMinimumWidth(168);
+    rail->setMaximumWidth(208);
     body->addWidget(rail);
 
     auto* content = new QVBoxLayout;

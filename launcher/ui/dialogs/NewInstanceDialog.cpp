@@ -209,7 +209,7 @@ void arrangeCatalog(QWidget* page)
     auto* catalog = new QWidget(page);
     auto* catalogLayout = new QVBoxLayout(catalog);
     catalogLayout->setContentsMargins(0, 0, 0, 0);
-    catalogLayout->setSpacing(10);
+    catalogLayout->setSpacing(14);
 
     auto* bar = new QHBoxLayout;
     bar->setSpacing(9);
@@ -226,7 +226,7 @@ void arrangeCatalog(QWidget* page)
     catalogLayout->addLayout(bar);
 
     auto* body = new QHBoxLayout;
-    body->setSpacing(10);
+    body->setSpacing(14);
     if (filters) {
         const bool shown = !filters->isHidden();
         body->addWidget(filters);
@@ -477,7 +477,7 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
 void NewInstanceDialog::setupWorkspace()
 {
     ui->verticalLayout->removeWidget(ui->instanceDetailsPanel);
-    ui->verticalLayout->setContentsMargins(22, 14, 22, 16);
+    ui->verticalLayout->setContentsMargins(28, 20, 28, 20);
     ui->verticalLayout->setSpacing(14);
     ui->detailsLayout->setContentsMargins(17, 15, 17, 15);
 
@@ -579,7 +579,7 @@ void NewInstanceDialog::setupWorkspace()
     }
 
     setStyleSheet(R"(
-        QLabel#instanceWorkflowTitle { font-size: 29px; font-weight: 700; }
+        QLabel#instanceWorkflowTitle { font-size: 30px; font-weight: 700; }
         QWidget#instanceDetailsPanel, QFrame#instanceIdentityCard, QFrame#gameOptionsCard {
             background: palette(alternate-base);
             border: 1px solid palette(mid);
