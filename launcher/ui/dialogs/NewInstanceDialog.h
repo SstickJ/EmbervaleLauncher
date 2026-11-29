@@ -46,8 +46,8 @@ class NewInstanceDialog;
 
 class PageContainer;
 class QCheckBox;
-class QComboBox;
 class QDialogButtonBox;
+class QTabBar;
 class ImportPage;
 class FlamePage;
 
@@ -55,13 +55,13 @@ class NewInstanceDialog : public QDialog, public BasePageProvider {
     Q_OBJECT
 
    public:
-    enum class Workflow { Combined, Create, Browse, Import };
+    enum class Workflow { Create, Browse };
 
     explicit NewInstanceDialog(const QString& initialGroup,
                                const QString& url = QString(),
                                const QMap<QString, QString>& extraInfo = {},
                                QWidget* parent = nullptr,
-                               Workflow workflow = Workflow::Combined);
+                               Workflow workflow = Workflow::Create);
     ~NewInstanceDialog() override;
     void selectPage(const QString& pageId);
 
@@ -95,7 +95,6 @@ class NewInstanceDialog : public QDialog, public BasePageProvider {
 
    private:
     void setupWorkspace();
-    void saveDialogGeometry();
     void importIconNow();
     bool eventFilter(QObject* watched, QEvent* event) override;
 
@@ -104,7 +103,7 @@ class NewInstanceDialog : public QDialog, public BasePageProvider {
     PageContainer* m_container = nullptr;
     QDialogButtonBox* m_buttons = nullptr;
     QCheckBox* m_copyTemplateDirCheckbox = nullptr;
-    QComboBox* m_sourcePicker = nullptr;
+    QTabBar* m_sourceTabs = nullptr;
 
     const Workflow m_workflow;
 

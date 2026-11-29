@@ -1,6 +1,6 @@
 # Embervale Launcher
 
-Embervale is an independent Minecraft Java Edition launcher based on Prism Launcher. **New instance**, **Browse modpacks**, and **Import instance** each have their own page. The same window also contains the library, launcher settings, instance management, logs, and release notes. Search filters the library by instance name or group.
+Embervale is an independent Minecraft Java Edition launcher based on Prism Launcher. Open **New instance** to create a fresh installation or switch to **Import archive**. **Browse modpacks** has tabs for Modrinth, CurseForge, and the other catalogs. The same window contains the library, launcher settings, instance management, logs, and release notes. Search filters the library by instance name or group.
 
 ## Run on Windows
 
@@ -12,9 +12,9 @@ Open **News & updates** to read release notes and check the installed version ag
 
 Microsoft sign-in and CurseForge catalog access require your own compatible Microsoft application client ID and CurseForge API key. Enter them under **Settings → Connections → Services**, then restart Embervale. You can also supply `Launcher_MSA_CLIENT_ID` and `Launcher_CURSEFORGE_API_KEY` at CMake configure time.
 
-The `Launcher_IMGUR_CLIENT_ID` CMake option enables Imgur screenshot uploads with your own client ID. Modrinth browsing uses Prism’s existing integration. For a shared CurseForge profile, use the exported ZIP through **Import instance**.
+The `Launcher_IMGUR_CLIENT_ID` CMake option enables Imgur screenshot uploads with your own client ID. Modrinth browsing uses Prism’s existing integration. For a shared CurseForge profile, use the exported ZIP through **New instance → Import archive**.
 
-To move an existing instance from Prism Launcher, export it as a ZIP in Prism and open that archive with **Import instance** in Embervale.
+To move an existing instance from Prism Launcher, export it as a ZIP in Prism and open that archive with **New instance → Import archive** in Embervale.
 
 ## Build on Windows
 

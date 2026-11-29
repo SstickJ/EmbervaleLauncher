@@ -236,7 +236,7 @@ class MainWindow : public QMainWindow {
 
     void updateInstanceToolBarOrientation(Qt::Orientation orientation);
 
-    void addInstance(const QString& url = QString(), const QMap<QString, QString>& extra_info = {}, const QString& initialPage = {});
+    void addInstance(const QString& url = QString(), const QMap<QString, QString>& extra_info = {}, bool browseCatalog = false);
     void setCatBackground(bool enabled);
     void updateCatState();
     void updateInstanceToolIcon(QString new_icon);
@@ -270,11 +270,9 @@ class MainWindow : public QMainWindow {
     QLabel* m_heroTitle = nullptr;
     QLineEdit* m_librarySearch = nullptr;
     QAction* m_browseModpacks = nullptr;
-    QAction* m_importInstance = nullptr;
     QToolButton* m_libraryButton = nullptr;
     QToolButton* m_createNavigation = nullptr;
     QToolButton* m_browseNavigation = nullptr;
-    QToolButton* m_importNavigation = nullptr;
     QToolButton* m_releaseNavigation = nullptr;
     QToolButton* m_newInstanceButton = nullptr;
     QToolButton* m_settingsButton = nullptr;

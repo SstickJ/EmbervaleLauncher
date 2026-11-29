@@ -58,12 +58,14 @@
 #include <QDir>
 #include <QDirListing>
 #include <QFileDialog>
+#include <QLabel>
 #include <QLayout>
 #include <QPushButton>
-#include <QScreen>
 #include <QSignalBlocker>
+#include <QTabBar>
 #include <QTimer>
 #include <QValidator>
+#include <QVBoxLayout>
 #include <utility>
 
 #include "ui/pages/modplatform/CustomPage.h"
@@ -76,6 +78,38 @@
 #include "ui/pages/modplatform/technic/TechnicPage.h"
 #include "ui/widgets/PageContainer.h"
 
+namespace {
+class CurseForgeSetupPage final : public QWidget, public BasePage {
+   public:
+    explicit CurseForgeSetupPage(QWidget* parent) : QWidget(parent)
+    {
+        auto* layout = new QVBoxLayout(this);
+        layout->setContentsMargins(16, 20, 16, 20);
+        layout->setSpacing(12);
+        auto* iconLabel = new QLabel(this);
+        iconLabel->setPixmap(icon().pixmap(QSize(36, 36)));
+        layout->addWidget(iconLabel, 0, Qt::AlignLeading);
+        auto* title = new QLabel(NewInstanceDialog::tr("Connect CurseForge"), this);
+        title->setObjectName("detailsHeading");
+        layout->addWidget(title);
+        auto* description = new QLabel(
+            NewInstanceDialog::tr("Add a CurseForge API key in Settings → Connections → Services, then restart Embervale to browse the catalog."),
+            this);
+        description->setWordWrap(true);
+        layout->addWidget(description);
+        auto* settings = new QPushButton(NewInstanceDialog::tr("Open Services settings"), this);
+        connect(settings, &QPushButton::clicked, this, [this] { APPLICATION->ShowGlobalSettings(this, "apis"); });
+        layout->addWidget(settings, 0, Qt::AlignLeading);
+        layout->addStretch();
+    }
+
+    QString id() const override { return "flame"; }
+    QString displayName() const override { return "CurseForge"; }
+    QIcon icon() const override { return QIcon(":/icons/multimc/scalable/instances/flame.svg"); }
+    QString helpPage() const override { return "Flame-platform"; }
+};
+}
+
 NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
                                      const QString& url,
                                      const QMap<QString, QString>& extraInfo,
@@ -85,10 +119,8 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
 {
     ui->setupUi(this);
 
-    if (m_workflow != Workflow::Combined) {
-        setModal(false);
-        setWindowFlags(Qt::Widget);
-    }
+    setModal(false);
+    setWindowFlags(Qt::Widget);
 
     ui->instNameTextBox->installEventFilter(this);
 
@@ -162,20 +194,7 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
     okButton->setDefault(true);
     okButton->setAutoDefault(true);
     okButton->setObjectName("workflowPrimary");
-    switch (m_workflow) {
-        case Workflow::Combined:
-            okButton->setText(tr("OK"));
-            break;
-        case Workflow::Create:
-            okButton->setText(tr("Create instance"));
-            break;
-        case Workflow::Browse:
-            okButton->setText(tr("Install modpack"));
-            break;
-        case Workflow::Import:
-            okButton->setText(tr("Import instance"));
-            break;
-    }
+    okButton->setText(m_workflow == Workflow::Browse ? tr("Install modpack") : tr("Create instance"));
     connect(okButton, &QPushButton::clicked, this, &NewInstanceDialog::accept);
 
     auto* cancelButton = m_buttons->button(QDialogButtonBox::Cancel);
@@ -208,13 +227,6 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
     }
 
     updateDialogState();
-
-    if (m_workflow == Workflow::Combined) {
-        const QByteArray savedGeometry = QByteArray::fromBase64(APPLICATION->settings()->get("NewInstanceGeometry").toString().toUtf8());
-        if (!restoreGeometry(savedGeometry) && screen()) {
-            resize(size().boundedTo(screen()->availableGeometry().size() - QSize(40, 50)));
-        }
-    }
 }
 
 void NewInstanceDialog::setupWorkspace()
@@ -235,55 +247,52 @@ void NewInstanceDialog::setupWorkspace()
     heading->setObjectName("instanceWorkflowTitle");
     ui->verticalLayout->addWidget(heading);
 
-    if (m_workflow != Workflow::Combined) {
-        QString description;
-        switch (m_workflow) {
-            case Workflow::Create:
-                description = tr("Choose a Minecraft version and an optional mod loader.");
-                break;
-            case Workflow::Browse:
-                description = tr("Search a provider’s catalog and pick a modpack version.");
-                break;
-            case Workflow::Import:
-                description = tr("Bring an existing instance or modpack into your library.");
-                break;
-            case Workflow::Combined:
-                break;
-        }
-        auto* subtitle = new QLabel(description, this);
-        subtitle->setObjectName("instanceWorkflowSubtitle");
-        subtitle->setWordWrap(true);
-        ui->verticalLayout->addWidget(subtitle);
-        m_container->hidePageList();
-        m_container->hidePageHeader();
-    }
+    m_container->hidePageList();
+    m_container->hidePageHeader();
 
     auto* body = new QHBoxLayout;
     body->setSpacing(15);
     auto* content = new QVBoxLayout;
     content->setSpacing(8);
 
-    if (m_workflow == Workflow::Browse || m_workflow == Workflow::Import) {
-        auto* sources = new QHBoxLayout;
-        m_sourcePicker = new QComboBox(this);
-        auto* label = new QLabel(m_workflow == Workflow::Browse ? tr("&Provider") : tr("&Source"), this);
-        label->setBuddy(m_sourcePicker);
-        sources->addWidget(label);
-        sources->addWidget(m_sourcePicker);
-        sources->addStretch();
-        content->addLayout(sources);
-        for (auto* page : m_container->getPages()) {
-            if (page->shouldDisplay()) {
-                m_sourcePicker->addItem(page->displayName(), page->id());
-            }
+    m_sourceTabs = new QTabBar(this);
+    m_sourceTabs->setObjectName("instanceSourceTabs");
+#ifndef QT_NO_ACCESSIBILITY
+    m_sourceTabs->setAccessibleName(m_workflow == Workflow::Browse ? tr("Modpack providers") : tr("Instance sources"));
+#endif
+    m_sourceTabs->setDrawBase(false);
+    m_sourceTabs->setExpanding(false);
+    m_sourceTabs->setElideMode(Qt::ElideNone);
+    m_sourceTabs->setUsesScrollButtons(true);
+    m_sourceTabs->setIconSize({ 17, 17 });
+    content->addWidget(m_sourceTabs);
+    for (auto* page : m_container->getPages()) {
+        if (!page->shouldDisplay()) {
+            continue;
         }
-        if (const auto* current = m_container->selectedPage()) {
-            m_sourcePicker->setCurrentIndex(m_sourcePicker->findData(current->id()));
+        const QString id = page->id();
+        QString text = page->displayName();
+        QIcon icon = page->icon();
+        if (id == "vanilla") {
+            text = tr("Create");
+        } else if (id == "import") {
+            text = tr("Import archive");
+        } else if (id == "modrinth") {
+            icon = QIcon(":/icons/multimc/scalable/instances/modrinth.svg");
+        } else if (id == "flame") {
+            icon = QIcon(":/icons/multimc/scalable/instances/flame.svg");
         }
-        connect(m_sourcePicker, &QComboBox::currentIndexChanged, this, [this] {
-            m_container->selectPage(m_sourcePicker->currentData().toString());
-        });
+        const int tab = m_sourceTabs->addTab(icon, text);
+        m_sourceTabs->setTabData(tab, id);
+        if (page == m_container->selectedPage()) {
+            m_sourceTabs->setCurrentIndex(tab);
+        }
     }
+    connect(m_sourceTabs, &QTabBar::currentChanged, this, [this](int tab) {
+        if (tab >= 0) {
+            selectPage(m_sourceTabs->tabData(tab).toString());
+        }
+    });
 
     content->addWidget(m_container, 1);
     body->addLayout(content, 4);
@@ -293,7 +302,19 @@ void NewInstanceDialog::setupWorkspace()
 
     setStyleSheet(R"(
         QLabel#instanceWorkflowTitle { font-size: 29px; font-weight: 700; }
-        QLabel#instanceWorkflowSubtitle { color: palette(placeholder-text); font-size: 13px; }
+        QTabBar#instanceSourceTabs::tab {
+            background: palette(alternate-base);
+            border: 1px solid palette(mid);
+            border-radius: 8px;
+            margin-right: 5px;
+            padding: 7px 10px;
+        }
+        QTabBar#instanceSourceTabs::tab:hover { border-color: palette(highlight); }
+        QTabBar#instanceSourceTabs::tab:selected {
+            background: palette(button);
+            border-color: palette(highlight);
+            font-weight: 700;
+        }
         QWidget#instanceDetailsPanel {
             background: palette(alternate-base);
             border: 1px solid palette(mid);
@@ -328,19 +349,19 @@ void NewInstanceDialog::setupWorkspace()
 
 void NewInstanceDialog::selectPage(const QString& pageId)
 {
-    m_container->selectPage(pageId);
-    if (m_sourcePicker) {
-        if (auto* current = m_container->selectedPage()) {
-            const QSignalBlocker blocker(m_sourcePicker);
-            m_sourcePicker->setCurrentIndex(m_sourcePicker->findData(current->id()));
+    if (m_container->selectPage(pageId)) {
+        const QSignalBlocker blocker(m_sourceTabs);
+        for (int tab = 0; tab < m_sourceTabs->count(); ++tab) {
+            if (m_sourceTabs->tabData(tab).toString() == pageId) {
+                m_sourceTabs->setCurrentIndex(tab);
+                break;
+            }
         }
     }
 }
 
 void NewInstanceDialog::reject()
 {
-    saveDialogGeometry();
-
     // This is just so that the pages get the close() call and can react to it, if needed.
     m_container->prepareToClose();
 
@@ -368,7 +389,6 @@ void NewInstanceDialog::accept()
     if (!m_container->prepareToClose()) {
         return;
     }
-    saveDialogGeometry();
     importIconNow();
 
     QDialog::accept();
@@ -378,30 +398,22 @@ QList<BasePage*> NewInstanceDialog::getPages()
 {
     QList<BasePage*> pages;
 
-    if (m_workflow == Workflow::Create || m_workflow == Workflow::Combined) {
+    if (m_workflow == Workflow::Create) {
         pages.append(new CustomPage(this));
-    }
-    if (m_workflow == Workflow::Import || m_workflow == Workflow::Combined) {
         m_importPage = new ImportPage(this);
         pages.append(m_importPage);
-    }
-    if (m_workflow == Workflow::Create) {
-        return pages;
-    }
-    if (m_workflow == Workflow::Import) {
         pages.append(new FTBImportAPP::ImportFTBPage(this));
         return pages;
-    }
-    pages.append(new AtlPage(this));
-    if (APPLICATION->capabilities() & Application::SupportsFlame) {
-        pages.append(new FlamePage(this));
-    }
-    pages.append(new FtbPage(this));
-    pages.append(new LegacyFTB::Page(this));
-    if (m_workflow == Workflow::Combined) {
-        pages.append(new FTBImportAPP::ImportFTBPage(this));
     }
     pages.append(new ModrinthPage(this));
+    if (APPLICATION->capabilities() & Application::SupportsFlame) {
+        pages.append(new FlamePage(this));
+    } else {
+        pages.append(new CurseForgeSetupPage(this));
+    }
+    pages.append(new AtlPage(this));
+    pages.append(new FtbPage(this));
+    pages.append(new LegacyFTB::Page(this));
     pages.append(new TechnicPage(this));
 
     return pages;
@@ -409,14 +421,7 @@ QList<BasePage*> NewInstanceDialog::getPages()
 
 QString NewInstanceDialog::dialogTitle()
 {
-    switch (m_workflow) {
-        case Workflow::Browse:
-            return tr("Browse modpacks");
-        case Workflow::Import:
-            return tr("Import instance");
-        default:
-            return tr("New instance");
-    }
+    return m_workflow == Workflow::Browse ? tr("Browse modpacks") : tr("New instance");
 }
 
 NewInstanceDialog::~NewInstanceDialog()
@@ -606,13 +611,6 @@ void NewInstanceDialog::importIconNow()
     }
 }
 
-void NewInstanceDialog::saveDialogGeometry()
-{
-    if (m_workflow == Workflow::Combined) {
-        APPLICATION->settings()->set("NewInstanceGeometry", QString::fromUtf8(saveGeometry().toBase64()));
-    }
-}
-
 bool NewInstanceDialog::eventFilter(QObject* watched, QEvent* event)
 {
     if (watched == ui->instNameTextBox && event->type() == QEvent::FocusIn && !m_nameFieldSelectedOnce) {
@@ -625,6 +623,9 @@ bool NewInstanceDialog::eventFilter(QObject* watched, QEvent* event)
 void NewInstanceDialog::selectedPageChanged(BasePage* previous, BasePage* selected)
 {
     setSuggestedPack();
+    if (m_workflow == Workflow::Create) {
+        m_buttons->button(QDialogButtonBox::Ok)->setText(selected->id() == "vanilla" ? tr("Create instance") : tr("Import instance"));
+    }
     auto* prevPage = dynamic_cast<ModpackProviderBasePage*>(previous);
     if (prevPage) {
         m_searchTerm = prevPage->getSerachTerm();

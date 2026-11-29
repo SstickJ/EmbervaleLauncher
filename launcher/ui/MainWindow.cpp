@@ -484,7 +484,6 @@ void MainWindow::retranslateUi()
     m_libraryCount->setAccessibleName(tr("Instance count"));
 #endif
     m_browseModpacks->setText(tr("Browse modpacks"));
-    m_importInstance->setText(tr("Import instance"));
     m_libraryButton->setText(tr("Library"));
     m_createNavigation->setText(tr("New instance"));
     m_releaseNavigation->setText(tr("News && updates"));
@@ -561,9 +560,7 @@ void MainWindow::setupLibrary()
     };
 
     m_browseModpacks = new QAction(QIcon(":/backgrounds/compass.svg"), QString(), this);
-    connect(m_browseModpacks, &QAction::triggered, this, [this] { addInstance({}, {}, "modrinth"); });
-    m_importInstance = new QAction(QIcon::fromTheme("export"), QString(), this);
-    connect(m_importInstance, &QAction::triggered, this, [this] { addInstance({}, {}, "import"); });
+    connect(m_browseModpacks, &QAction::triggered, this, [this] { addInstance({}, {}, true); });
 
     m_libraryButton = railButton("libraryHome", QIcon::fromTheme("centralmods"));
     connect(m_libraryButton, &QToolButton::clicked, this, [this] {
@@ -576,7 +573,6 @@ void MainWindow::setupLibrary()
     });
     m_createNavigation = railButton("libraryCreate", {}, ui->actionAddInstance);
     m_browseNavigation = railButton("libraryBrowse", {}, m_browseModpacks);
-    m_importNavigation = railButton("libraryImport", {}, m_importInstance);
     navigation->addStretch();
     m_releaseNavigation = railButton("libraryReleases", QIcon::fromTheme("news"));
     connect(m_releaseNavigation, &QToolButton::clicked, this, &MainWindow::showReleaseWorkspace);
@@ -1263,7 +1259,7 @@ void MainWindow::on_actionCopyInstance_triggered()
     showActionWorkspace(dialog);
 }
 
-void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& extra_info, const QString& initialPage)
+void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& extra_info, bool browseCatalog)
 {
     if (m_operationWorkspace) {
         return;
@@ -1286,15 +1282,9 @@ void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& e
         groupName = APPLICATION->settings()->get("LastUsedGroupForNewInstance").toString();
     }
 
-    auto workflow = NewInstanceDialog::Workflow::Create;
-    auto* navigation = m_createNavigation;
-    if (initialPage == "modrinth" || QUrl(url).scheme().compare("modrinth", Qt::CaseInsensitive) == 0) {
-        workflow = NewInstanceDialog::Workflow::Browse;
-        navigation = m_browseNavigation;
-    } else if (initialPage == "import" || !url.isEmpty()) {
-        workflow = NewInstanceDialog::Workflow::Import;
-        navigation = m_importNavigation;
-    }
+    const bool browse = browseCatalog || QUrl(url).scheme().compare("modrinth", Qt::CaseInsensitive) == 0;
+    const auto workflow = browse ? NewInstanceDialog::Workflow::Browse : NewInstanceDialog::Workflow::Create;
+    auto* navigation = browse ? m_browseNavigation : m_createNavigation;
     auto* dialog = new NewInstanceDialog(groupName, url, extra_info, m_workspaces, workflow);
     if (!showWorkspace(dialog, navigation)) {
         dialog->deleteLater();
