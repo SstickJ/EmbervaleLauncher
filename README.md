@@ -2,7 +2,7 @@
 
 # Embervale Launcher
 
-Embervale is an independent Minecraft Java Edition launcher based on Prism Launcher. Create instances, browse modpack catalogs, import existing packs, and manage mods, worlds, Java, and Minecraft accounts through one launcher window.
+Embervale is an independent Minecraft Java Edition launcher based on Prism Launcher. Create instances, browse modpack catalogs, import existing packs, and manage mods, worlds, Java, and Minecraft accounts through one launcher window. Embervale was created using GPT models from OpenAI as a free time project, I just wanted Prism but with a cool UI. Don't judge please, I just liked how it turned out.
 
 ## Download
 
