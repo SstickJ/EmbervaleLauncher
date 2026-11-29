@@ -255,7 +255,7 @@ void ImportPage::resolveCurseForgeLink(const QUrl& url)
 
 void ImportPage::cancelLookup()
 {
-    auto prior = std::exchange(m_lookup, {});
+    auto prior = std::exchange(m_lookup, Task::Ptr{});
     if (prior) {
         disconnect(prior.get(), nullptr, this, nullptr);
         if (prior->isRunning()) {
