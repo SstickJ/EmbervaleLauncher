@@ -14,7 +14,15 @@ AutoJavaWizardPage::~AutoJavaWizardPage()
     delete ui;
 }
 
-void AutoJavaWizardPage::initializePage() {}
+QString AutoJavaWizardPage::title() const
+{
+    return tr("Manage Java");
+}
+
+QString AutoJavaWizardPage::description() const
+{
+    return tr("Embervale can download the right Java version for every instance. You can change this later in Settings.");
+}
 
 bool AutoJavaWizardPage::validatePage()
 {

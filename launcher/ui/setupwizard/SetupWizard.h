@@ -15,28 +15,38 @@
 
 #pragma once
 
-#include <QWizard>
-
-namespace Ui {
-class SetupWizard;
-}
+#include <QDialog>
+#include <QList>
 
 class BaseWizardPage;
+class QLabel;
+class QPushButton;
+class QStackedWidget;
 
-class SetupWizard : public QWizard {
+class SetupWizard : public QDialog {
     Q_OBJECT
 
-   public: /* con/destructors */
-    explicit SetupWizard(QWidget* parent = 0);
-    virtual ~SetupWizard();
+   public:
+    explicit SetupWizard(QWidget* parent = nullptr);
+    void addPage(BaseWizardPage* page);
+    void advance();
 
+   protected:
     void changeEvent(QEvent* event) override;
-    BaseWizardPage* getBasePage(int id);
-    BaseWizardPage* getCurrentBasePage();
+    void showEvent(QShowEvent* event) override;
 
-   private slots:
-    void pageChanged(int id);
-
-   private: /* methods */
+   private:
+    void openStep(int index);
     void retranslate();
+
+    QList<BaseWizardPage*> m_steps;
+    int m_furthestStep = -1;
+    QLabel* m_brand;
+    QLabel* m_progress;
+    QLabel* m_title;
+    QLabel* m_description;
+    QStackedWidget* m_pages;
+    QPushButton* m_refresh;
+    QPushButton* m_back;
+    QPushButton* m_continue;
 };

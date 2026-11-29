@@ -13,7 +13,8 @@ class AutoJavaWizardPage : public BaseWizardPage {
     explicit AutoJavaWizardPage(QWidget* parent = nullptr);
     ~AutoJavaWizardPage();
 
-    void initializePage() override;
+    QString title() const override;
+    QString description() const override;
     bool validatePage() override;
     void retranslate() override;
 

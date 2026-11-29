@@ -51,6 +51,10 @@ void Flame::FileResolvingTask::executeTask()
         emitSucceeded();
         return;
     }
+    if (!(APPLICATION->capabilities() & Application::SupportsFlame)) {
+        emitFailed(tr("This modpack lists CurseForge dependencies. A CurseForge developer connection is required to resolve them."));
+        return;
+    }
     setStatus(tr("Resolving mod IDs..."));
     setProgress(0, 3);
 

@@ -4,13 +4,18 @@
 #include <QFile>
 #include <QObject>
 
-#include "DarkTheme.h"
+#include "FusionTheme.h"
 
-class EmbervaleTheme final : public DarkTheme {
+class EmbervaleTheme final : public FusionTheme {
    public:
-    QString id() override { return "embervale"; }
-    QString name() override { return QObject::tr("Embervale"); }
+    explicit EmbervaleTheme(bool light = false) : m_light(light) {}
+
+    QString id() override { return m_light ? "embervale-light" : "embervale"; }
+    QString name() override { return m_light ? QObject::tr("Embervale Light") : QObject::tr("Embervale Dark"); }
+    QString tooltip() override { return {}; }
     bool hasStyleSheet() override { return true; }
+    QColor fadeColor() override { return m_light ? QColor("#faf7f4") : QColor("#19161e"); }
+    double fadeAmount() override { return 0.5; }
 
     QString appStyleSheet() override
     {
@@ -20,23 +25,42 @@ class EmbervaleTheme final : public DarkTheme {
 
     QPalette colorScheme() override
     {
-        QPalette palette = DarkTheme::colorScheme();
-        palette.setColor(QPalette::Window, QColor("#19161e"));
-        palette.setColor(QPalette::WindowText, QColor("#f5eff7"));
-        palette.setColor(QPalette::Base, QColor("#211c28"));
-        palette.setColor(QPalette::AlternateBase, QColor("#28212f"));
-        palette.setColor(QPalette::Text, QColor("#f5eff7"));
-        palette.setColor(QPalette::Button, QColor("#2d2535"));
-        palette.setColor(QPalette::ButtonText, QColor("#f5eff7"));
-        palette.setColor(QPalette::ToolTipBase, QColor("#332839"));
-        palette.setColor(QPalette::ToolTipText, QColor("#f5eff7"));
-        palette.setColor(QPalette::PlaceholderText, QColor("#b7a9c1"));
-        palette.setColor(QPalette::Link, QColor("#ffb28c"));
-        palette.setColor(QPalette::Highlight, QColor("#ffa67b"));
-        palette.setColor(QPalette::HighlightedText, QColor("#24151b"));
-        palette.setColor(QPalette::Disabled, QPalette::Text, QColor("#9b8ca5"));
-        palette.setColor(QPalette::Disabled, QPalette::ButtonText, QColor("#9b8ca5"));
-        palette.setColor(QPalette::Disabled, QPalette::WindowText, QColor("#9b8ca5"));
+        QPalette palette;
+        const auto set = [this, &palette](QPalette::ColorRole role, const char* dark, const char* light) {
+            palette.setColor(role, QColor(QString::fromLatin1(m_light ? light : dark)));
+        };
+
+        set(QPalette::Window, "#19161e", "#faf7f4");
+        set(QPalette::Base, "#221d28", "#ffffff");
+        set(QPalette::AlternateBase, "#2a2331", "#f5eeea");
+        set(QPalette::Button, "#2d2534", "#f1e8e3");
+        set(QPalette::Light, "#48394d", "#ffffff");
+        set(QPalette::Midlight, "#382d40", "#ebded7");
+        set(QPalette::Mid, "#493c50", "#cebbb1");
+        set(QPalette::Dark, "#151219", "#b7a297");
+        set(QPalette::Shadow, "#100e13", "#69535b");
+
+        set(QPalette::WindowText, "#f5eff7", "#30232e");
+        set(QPalette::Text, "#f5eff7", "#30232e");
+        set(QPalette::ButtonText, "#f5eff7", "#30232e");
+        set(QPalette::BrightText, "#ff9399", "#942533");
+        set(QPalette::PlaceholderText, "#c0aec9", "#69555f");
+        set(QPalette::Link, "#ffc1a5", "#8b3c27");
+        set(QPalette::LinkVisited, "#e2a9d2", "#78376f");
+
+        set(QPalette::Highlight, "#ffb28d", "#a2452c");
+        set(QPalette::HighlightedText, "#271820", "#ffffff");
+        set(QPalette::Accent, "#ffb28d", "#a2452c");
+        set(QPalette::ToolTipBase, "#322838", "#fff6ed");
+        set(QPalette::ToolTipText, "#f5eff7", "#30232e");
+
+        const QColor disabledText(m_light ? "#796873" : "#9d8ca6");
+        for (const auto role : { QPalette::Text, QPalette::WindowText, QPalette::ButtonText, QPalette::PlaceholderText }) {
+            palette.setColor(QPalette::Disabled, role, disabledText);
+        }
         return palette;
     }
+
+   private:
+    const bool m_light;
 };

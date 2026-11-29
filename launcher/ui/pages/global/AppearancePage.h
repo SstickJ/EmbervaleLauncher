@@ -49,7 +49,7 @@ class AppearancePage : public AppearanceWidget, public BasePage {
     Q_OBJECT
 
    public:
-    explicit AppearancePage(QWidget* parent = nullptr) : AppearanceWidget(false, parent) { layout()->setContentsMargins(0, 0, 6, 0); }
+    explicit AppearancePage(QWidget* parent = nullptr) : AppearanceWidget(parent) { layout()->setContentsMargins(0, 0, 6, 0); }
 
     QString displayName() const override { return tr("Appearance"); }
     QIcon icon() const override { return QIcon::fromTheme("appearance"); }

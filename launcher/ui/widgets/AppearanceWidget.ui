@@ -38,16 +38,6 @@
           </property>
          </widget>
         </item>
-        <item row="0" column="3">
-         <widget class="QPushButton" name="widgetStyleFolder">
-          <property name="toolTip">
-           <string>View widget themes folder.</string>
-          </property>
-          <property name="text">
-           <string>Open Folder</string>
-          </property>
-         </widget>
-        </item>
         <item row="1" column="3">
          <widget class="QPushButton" name="iconsFolder">
           <property name="toolTip">
@@ -84,16 +74,59 @@
           </property>
          </widget>
         </item>
-        <item row="0" column="2">
-         <widget class="QComboBox" name="widgetStyleComboBox">
-          <property name="sizePolicy">
-           <sizepolicy hsizetype="Expanding" vsizetype="Fixed">
-            <horstretch>0</horstretch>
-            <verstretch>0</verstretch>
-           </sizepolicy>
-          </property>
-          <property name="focusPolicy">
-           <enum>Qt::FocusPolicy::StrongFocus</enum>
+        <item row="0" column="2" colspan="2">
+         <layout class="QHBoxLayout" name="appearanceChoices">
+          <item>
+           <widget class="QToolButton" name="appearanceDark">
+            <property name="text">
+             <string>Dark</string>
+            </property>
+            <property name="accessibleName">
+             <string>Embervale Dark</string>
+            </property>
+            <property name="focusPolicy">
+             <enum>Qt::FocusPolicy::StrongFocus</enum>
+            </property>
+            <property name="checkable">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <widget class="QToolButton" name="appearanceLight">
+            <property name="text">
+             <string>Light</string>
+            </property>
+            <property name="accessibleName">
+             <string>Embervale Light</string>
+            </property>
+            <property name="focusPolicy">
+             <enum>Qt::FocusPolicy::StrongFocus</enum>
+            </property>
+            <property name="checkable">
+             <bool>true</bool>
+            </property>
+           </widget>
+          </item>
+          <item>
+           <spacer name="appearanceChoicesSpacer">
+            <property name="orientation">
+             <enum>Qt::Orientation::Horizontal</enum>
+            </property>
+            <property name="sizeHint" stdset="0">
+             <size>
+              <width>0</width>
+              <height>0</height>
+             </size>
+            </property>
+           </spacer>
+          </item>
+         </layout>
+        </item>
+        <item row="4" column="2" colspan="2">
+         <widget class="QCheckBox" name="launcherAnimations">
+          <property name="text">
+           <string>Animate launcher controls and transitions</string>
           </property>
          </widget>
         </item>
@@ -106,17 +139,17 @@
            </sizepolicy>
           </property>
           <property name="text">
-           <string>Reload All</string>
+           <string>Reload packs</string>
           </property>
          </widget>
         </item>
         <item row="0" column="0">
          <widget class="QLabel" name="widgetStyleLabel">
           <property name="text">
-           <string>Theme:</string>
+           <string>&amp;Appearance</string>
           </property>
           <property name="buddy">
-           <cstring>widgetStyleComboBox</cstring>
+           <cstring>appearanceDark</cstring>
           </property>
          </widget>
         </item>
@@ -633,13 +666,14 @@
   </layout>
  </widget>
  <tabstops>
-  <tabstop>widgetStyleComboBox</tabstop>
-  <tabstop>widgetStyleFolder</tabstop>
+  <tabstop>appearanceDark</tabstop>
+  <tabstop>appearanceLight</tabstop>
   <tabstop>iconsComboBox</tabstop>
   <tabstop>iconsFolder</tabstop>
   <tabstop>catPackComboBox</tabstop>
   <tabstop>catPackFolder</tabstop>
   <tabstop>reloadThemesButton</tabstop>
+  <tabstop>launcherAnimations</tabstop>
   <tabstop>consoleFont</tabstop>
   <tabstop>fontSizeBox</tabstop>
   <tabstop>enableCatCheckBox</tabstop>

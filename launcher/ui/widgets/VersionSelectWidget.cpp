@@ -107,6 +107,14 @@ bool VersionSelectWidget::eventFilter(QObject* watched, QEvent* event)
 
 void VersionSelectWidget::initialize(BaseVersionList* vlist, bool forceLoad)
 {
+    if (m_vlist != vlist) {
+        if (m_load_task) {
+            disconnect(m_load_task.get(), nullptr, this, nullptr);
+            m_load_task.reset();
+        }
+        preselectedAlready = false;
+        sneakyProgressBar->hide();
+    }
     m_vlist = vlist;
     m_proxyModel->setSourceModel(vlist);
     listView->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
@@ -129,14 +137,17 @@ void VersionSelectWidget::closeEvent(QCloseEvent* event)
 
 void VersionSelectWidget::loadList(bool forceReload)
 {
+    if (m_load_task) {
+        disconnect(m_load_task.get(), nullptr, this, nullptr);
+    }
     m_load_task = m_vlist->getLoadTask(forceReload);
     connect(m_load_task.get(), &Task::succeeded, this, &VersionSelectWidget::onTaskSucceeded);
     connect(m_load_task.get(), &Task::failed, this, &VersionSelectWidget::onTaskFailed);
     connect(m_load_task.get(), &Task::progress, this, &VersionSelectWidget::changeProgress);
+    sneakyProgressBar->setHidden(false);
     if (!m_load_task->isRunning()) {
         m_load_task->start();
     }
-    sneakyProgressBar->setHidden(false);
 }
 
 void VersionSelectWidget::onTaskSucceeded()

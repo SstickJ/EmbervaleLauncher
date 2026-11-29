@@ -118,6 +118,7 @@
 #include "ui/instanceview/InstanceProxyModel.h"
 #include "ui/instanceview/InstanceView.h"
 #include "ui/themes/ITheme.h"
+#include "ui/themes/EmbervaleMotion.h"
 #include "ui/themes/ThemeManager.h"
 #include "ui/widgets/EditableLabel.h"
 #include "ui/widgets/EmbervaleReleases.h"
@@ -716,6 +717,9 @@ bool MainWindow::showWorkspace(QWidget* workspace, QToolButton* navigation)
         m_workspaces->addWidget(workspace);
     }
     m_workspaces->setCurrentWidget(workspace);
+    if (previous != workspace) {
+        EmbervaleMotion::reveal(workspace);
+    }
     ui->instanceToolBar->setVisible(workspace == m_libraryPage && m_libraryToolBarVisible);
     ui->instanceToolBar->toggleViewAction()->setEnabled(workspace == m_libraryPage);
 
@@ -1282,6 +1286,10 @@ void MainWindow::addInstance(const QString& url, const QMap<QString, QString>& e
         groupName = APPLICATION->settings()->get("LastUsedGroupForNewInstance").toString();
     }
 
+    if (m_settingsWorkspace && m_workspaces->currentWidget() == m_settingsWorkspace && !applySettings(true)) {
+        return;
+    }
+
     const bool browse = browseCatalog || QUrl(url).scheme().compare("modrinth", Qt::CaseInsensitive) == 0;
     const auto workflow = browse ? NewInstanceDialog::Workflow::Browse : NewInstanceDialog::Workflow::Create;
     auto* navigation = browse ? m_browseNavigation : m_createNavigation;
@@ -1743,10 +1751,6 @@ void MainWindow::on_actionViewIconThemeFolder_triggered()
     DesktopServices::openPath(APPLICATION->themeManager()->getIconThemesFolder().path(), true);
 }
 
-void MainWindow::on_actionViewWidgetThemeFolder_triggered()
-{
-    DesktopServices::openPath(APPLICATION->themeManager()->getApplicationThemesFolder().path(), true);
-}
 
 void MainWindow::on_actionViewCatPackFolder_triggered()
 {

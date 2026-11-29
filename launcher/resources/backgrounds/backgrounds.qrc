@@ -3,6 +3,13 @@
     <qresource prefix="/backgrounds">
         <file alias="embervale">embervale.png</file>
         <file>embervale.qss</file>
+        <file>chevron-down.svg</file>
+        <file>chevron-up.svg</file>
+        <file>chevron-side.svg</file>
+        <file>chevron-left.svg</file>
+        <file>check.svg</file>
+        <file>minus.svg</file>
+        <file>dot.svg</file>
         <file>search.svg</file>
         <file>compass.svg</file>
         <file alias="kitteh">kitteh.png</file>

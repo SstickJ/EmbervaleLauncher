@@ -3,6 +3,7 @@
 #include "BaseWizardPage.h"
 
 class JavaWizardWidget;
+class QPushButton;
 
 class JavaWizardPage : public BaseWizardPage {
     Q_OBJECT
@@ -11,7 +12,9 @@ class JavaWizardPage : public BaseWizardPage {
 
     virtual ~JavaWizardPage() = default;
 
-    bool wantsRefreshButton() override;
+    QString title() const override;
+    QString description() const override;
+    bool wantsRefreshButton() const override;
     void refresh() override;
     void initializePage() override;
     bool validatePage() override;
@@ -22,4 +25,5 @@ class JavaWizardPage : public BaseWizardPage {
 
    private: /* data */
     JavaWizardWidget* m_java_widget = nullptr;
+    QPushButton* m_options = nullptr;
 };

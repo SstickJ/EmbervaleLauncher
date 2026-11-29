@@ -10,31 +10,16 @@
     <height>300</height>
    </rect>
   </property>
-  <property name="windowTitle">
-   <string>Form</string>
-  </property>
   <layout class="QVBoxLayout" name="verticalLayout">
-   <item>
-    <widget class="QLabel" name="label">
-     <property name="text">
-      <string>The default paste service has changed to mclo.gs, please choose what you want to do with your settings.</string>
-     </property>
-     <property name="wordWrap">
-      <bool>true</bool>
-     </property>
-    </widget>
-   </item>
-   <item>
-    <widget class="Line" name="line">
-     <property name="orientation">
-      <enum>Qt::Horizontal</enum>
-     </property>
-    </widget>
-   </item>
+   <property name="leftMargin"><number>0</number></property>
+   <property name="topMargin"><number>0</number></property>
+   <property name="rightMargin"><number>0</number></property>
+   <property name="bottomMargin"><number>0</number></property>
+   <property name="spacing"><number>10</number></property>
    <item>
     <widget class="QRadioButton" name="defaultSettingsRadioButton">
      <property name="text">
-      <string>Use new default service</string>
+      <string>Use mclo.gs</string>
      </property>
      <property name="checked">
       <bool>true</bool>
@@ -47,7 +32,7 @@
    <item>
     <widget class="QRadioButton" name="previousSettingsRadioButton">
      <property name="text">
-      <string>Keep previous settings</string>
+      <string>Keep my current log service</string>
      </property>
      <property name="checked">
       <bool>false</bool>

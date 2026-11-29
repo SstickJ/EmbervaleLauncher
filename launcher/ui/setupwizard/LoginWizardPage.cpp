@@ -8,6 +8,7 @@
 LoginWizardPage::LoginWizardPage(QWidget* parent) : BaseWizardPage(parent), ui(new Ui::LoginWizardPage)
 {
     ui->setupUi(this);
+    ui->pushButton->setProperty("embervalePrimary", true);
 }
 
 LoginWizardPage::~LoginWizardPage()
@@ -15,11 +16,14 @@ LoginWizardPage::~LoginWizardPage()
     delete ui;
 }
 
-void LoginWizardPage::initializePage() {}
-
-bool LoginWizardPage::validatePage()
+QString LoginWizardPage::title() const
 {
-    return true;
+    return tr("Connect your Minecraft account");
+}
+
+QString LoginWizardPage::description() const
+{
+    return tr("Sign in with the Microsoft account you use for Minecraft. You can also do this later in Settings.");
 }
 
 void LoginWizardPage::retranslate()
@@ -29,16 +33,10 @@ void LoginWizardPage::retranslate()
 
 void LoginWizardPage::on_pushButton_clicked()
 {
-    wizard()->hide();
-    auto account = MSALoginDialog::newAccount(nullptr);
-    wizard()->show();
+    auto account = MSALoginDialog::newAccount(this);
     if (account) {
         APPLICATION->accounts()->addAccount(account);
         APPLICATION->accounts()->setDefaultAccount(account);
-        if (wizard()->currentId() == wizard()->pageIds().last()) {
-            wizard()->accept();
-        } else {
-            wizard()->next();
-        }
+        emit signedIn();
     }
 }

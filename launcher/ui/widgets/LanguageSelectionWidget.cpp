@@ -11,7 +11,7 @@
 #include "settings/SettingsObject.h"
 #include "translations/TranslationsModel.h"
 
-LanguageSelectionWidget::LanguageSelectionWidget(QWidget* parent)
+LanguageSelectionWidget::LanguageSelectionWidget(QWidget* parent, bool compact)
     : QWidget(parent)
     , m_verticalLayout(new QVBoxLayout(this))
     , m_languageView(new QTreeView(this))
@@ -45,9 +45,18 @@ LanguageSelectionWidget::LanguageSelectionWidget(QWidget* parent)
     auto* translations = APPLICATION->translations();
     auto index = translations->selectedIndex();
     m_languageView->setModel(translations);
+    if (compact && !index.isValid())
+        index = translations->index(0, 0);
     m_languageView->setCurrentIndex(index);
     m_languageView->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     m_languageView->header()->setSectionResizeMode(0, QHeaderView::Stretch);
+    if (compact) {
+        m_languageView->setMinimumHeight(76);
+        m_languageView->setMaximumHeight(124);
+        m_languageView->setHeaderHidden(true);
+        m_languageView->setColumnHidden(1, true);
+        m_languageView->setSelectionBehavior(QAbstractItemView::SelectRows);
+    }
     connect(m_languageView->selectionModel(), &QItemSelectionModel::currentRowChanged, this, &LanguageSelectionWidget::languageRowChanged);
     m_verticalLayout->setContentsMargins(0, 0, 0, 0);
 

@@ -26,7 +26,7 @@ class QCheckBox;
 class LanguageSelectionWidget : public QWidget {
     Q_OBJECT
    public:
-    explicit LanguageSelectionWidget(QWidget* parent = nullptr);
+    explicit LanguageSelectionWidget(QWidget* parent = nullptr, bool compact = false);
     ~LanguageSelectionWidget() override = default;
 
     QString getSelectedLanguageKey() const;

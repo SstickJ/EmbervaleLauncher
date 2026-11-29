@@ -15,7 +15,15 @@ PasteWizardPage::~PasteWizardPage()
     delete ui;
 }
 
-void PasteWizardPage::initializePage() {}
+QString PasteWizardPage::title() const
+{
+    return tr("Share Minecraft logs");
+}
+
+QString PasteWizardPage::description() const
+{
+    return tr("Choose where Embervale uploads logs when you use the share action.");
+}
 
 bool PasteWizardPage::validatePage()
 {

@@ -1,9 +1,8 @@
 #include "LanguageWizardPage.h"
 #include <Application.h>
-#include "settings/SettingsObject.h"
 #include <translations/TranslationsModel.h>
+#include "settings/SettingsObject.h"
 
-#include <BuildConfig.h>
 #include <QVBoxLayout>
 #include "ui/widgets/LanguageSelectionWidget.h"
 
@@ -11,7 +10,7 @@ LanguageWizardPage::LanguageWizardPage(QWidget* parent) : BaseWizardPage(parent)
 {
     setObjectName(QStringLiteral("languagePage"));
     auto layout = new QVBoxLayout(this);
-    mainWidget = new LanguageSelectionWidget(this);
+    mainWidget = new LanguageSelectionWidget(this, true);
     layout->setContentsMargins(0, 0, 0, 0);
     layout->addWidget(mainWidget);
 
@@ -20,7 +19,17 @@ LanguageWizardPage::LanguageWizardPage(QWidget* parent) : BaseWizardPage(parent)
 
 LanguageWizardPage::~LanguageWizardPage() {}
 
-bool LanguageWizardPage::wantsRefreshButton()
+QString LanguageWizardPage::title() const
+{
+    return tr("Choose your language");
+}
+
+QString LanguageWizardPage::description() const
+{
+    return tr("Select the language you want to use in Embervale.");
+}
+
+bool LanguageWizardPage::wantsRefreshButton() const
 {
     return true;
 }
@@ -41,7 +50,5 @@ bool LanguageWizardPage::validatePage()
 
 void LanguageWizardPage::retranslate()
 {
-    setTitle(tr("Language"));
-    setSubTitle(tr("Select the language to use in %1").arg(BuildConfig.LAUNCHER_DISPLAYNAME));
     mainWidget->retranslate();
 }

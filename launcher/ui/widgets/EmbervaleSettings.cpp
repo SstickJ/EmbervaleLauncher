@@ -17,6 +17,7 @@
 #include "DesktopServices.h"
 #include "settings/SettingsObject.h"
 #include "ui/pages/BasePageProvider.h"
+#include "ui/themes/EmbervaleMotion.h"
 
 namespace {
 QToolButton* navigationButton(QWidget* parent, const char* name)
@@ -277,6 +278,7 @@ void EmbervaleSettings::showPage(BasePage* page)
         for (const auto& entry : m_entries) {
             if (entry.page == m_currentPage) {
                 m_stack->setCurrentIndex(entry.stackIndex);
+                EmbervaleMotion::reveal(m_stack->currentWidget());
                 break;
             }
         }
@@ -387,7 +389,7 @@ void EmbervaleSettings::retranslate()
     }
     const auto names = groupNames();
     for (int group = 0; group < m_groups.size(); ++group) {
-        m_groups[group]->setText(names[group]);
+        m_groups[group]->setText(QString(names[group]).replace("&", "&&"));
     }
     for (const auto& entry : m_entries) {
         entry.page->retranslate();

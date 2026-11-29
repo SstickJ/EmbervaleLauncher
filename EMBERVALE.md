@@ -1,6 +1,6 @@
 # Embervale Launcher
 
-Embervale is an independent Minecraft Java Edition launcher based on Prism Launcher. Open **New instance** to create a fresh installation or switch to **Import archive**. **Browse modpacks** has tabs for Modrinth, CurseForge, and the other catalogs. The same window contains the library, launcher settings, instance management, logs, and release notes. Search filters the library by instance name or group.
+Embervale is an independent Minecraft Java Edition launcher based on Prism Launcher. Open **New instance** to create a fresh installation or switch to **Import archive**. **Browse modpacks** has tabs for Modrinth, CurseForge, and the other catalogs. The same window contains the library, launcher settings, instance management, logs, and release notes. Search filters the library by instance name or group. In **New instance**, use the version and mod loader controls, then expand **Instance options** to change the group, storage location, or template. Change between **Embervale Dark** and **Embervale Light**, or turn off animations, in **Settings → Launcher → Appearance**.
 
 ## Run on Windows
 
@@ -10,7 +10,11 @@ Open **News & updates** to read release notes and check the installed version ag
 
 ## Online services
 
-Microsoft sign-in and CurseForge catalog access require your own compatible Microsoft application client ID and CurseForge API key. Enter them under **Settings → Connections → Services**, then restart Embervale. You can also supply `Launcher_MSA_CLIENT_ID` and `Launcher_CURSEFORGE_API_KEY` at CMake configure time.
+Microsoft sign-in requires a compatible Microsoft application client ID. You can set `Launcher_MSA_CLIENT_ID` at configure time or enter a client ID under **Settings → Connections → Services** and restart Embervale.
+
+On **Browse modpacks → CurseForge**, Embervale opens public search results in your browser when this build has no developer connection. CurseForge's Core API requires a developer key for in-app results and for resolving CurseForge dependencies in ZIP imports. If you already have an approved key, save it under **Settings → Connections → Services**, then return to **Browse modpacks → CurseForge**. [CurseForge developer access](https://support.curseforge.com/support/solutions/articles/9000208346-about-the-curseforge-api-and-how-to-apply-for-a-key)
+
+Release maintainers can provision API access for everyone by configuring with `EMBERVALE_CURSEFORGE_API_KEY` set in the private build environment. For a controlled local build, CMake also accepts the `Launcher_CURSEFORGE_API_KEY` cache entry. The key is compiled into the executable, so use a credential CurseForge has approved for distribution with Embervale. Keep the key out of committed configuration, release logs, and source archives. Check the packaged launcher with a fresh portable profile and no local overrides. The CurseForge tab should show in-app results for a search such as `RLCraft`.
 
 The `Launcher_IMGUR_CLIENT_ID` CMake option enables Imgur screenshot uploads with your own client ID. Modrinth browsing uses Prism’s existing integration. For a shared CurseForge profile, use the exported ZIP through **New instance → Import archive**.
 

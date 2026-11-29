@@ -73,11 +73,11 @@
 #include "ui/setupwizard/LoginWizardPage.h"
 #include "ui/setupwizard/PasteWizardPage.h"
 #include "ui/setupwizard/SetupWizard.h"
-#include "ui/setupwizard/ThemeWizardPage.h"
 
 #include "ui/dialogs/CustomMessageBox.h"
 
 
+#include "ui/themes/EmbervaleControlMotion.h"
 #include "ui/themes/ThemeManager.h"
 
 #include "ApplicationMessage.h"
@@ -643,8 +643,9 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
         m_settings.reset(new INISettingsObject({ BuildConfig.LAUNCHER_CONFIGFILE, "polymc.cfg", "multimc.cfg" }, this));
 
         // Theming
-        m_settings->registerSetting("IconTheme", QString());
-        m_settings->registerSetting("ApplicationTheme", QString());
+        m_settings->registerSetting("IconTheme", "embervale");
+        m_settings->registerSetting("ApplicationTheme", "embervale");
+        m_settings->registerSetting("LauncherAnimations", true);
         m_settings->registerSetting("BackgroundCat", QString("kitteh"));
 
         // Remembered state
@@ -963,6 +964,11 @@ Application::Application(int& argc, char** argv) : QApplication(argc, argv)
 
     // Themes
     m_themeManager = std::make_unique<ThemeManager>();
+    auto* controlMotion = new EmbervaleControlMotion(this);
+    const auto motionSetting = m_settings->getSetting("LauncherAnimations");
+    controlMotion->setEnabled(motionSetting->get().toBool());
+    connect(motionSetting.get(), &Setting::SettingChanged, controlMotion,
+            [controlMotion](const Setting&, const QVariant& value) { controlMotion->setEnabled(value.toBool()); });
 
 #ifdef Q_OS_MACOS
     // for macOS: getting directory settings will generate URL security-scoped bookmarks if needed and not present
@@ -1257,19 +1263,9 @@ bool Application::createSetupWizard()
                    !settings()->get("AutomaticJavaSwitch").toBool() && !settings()->get("UserAskedAboutAutomaticJavaDownload").toBool();
     bool languageRequired = settings()->get("Language").toString().isEmpty();
     bool pasteInterventionRequired = settings()->get("PastebinURL") != "";
-    bool validWidgets = m_themeManager->isValidApplicationTheme(settings()->get("ApplicationTheme").toString());
-    bool validIcons = m_themeManager->isValidIconTheme(settings()->get("IconTheme").toString());
     bool login = !m_accounts->anyAccountIsValid() && (capabilities().testAnyFlags(Application::SupportsMSA));
-    bool themeInterventionRequired = !validWidgets || !validIcons;
-    bool wizardRequired = javaRequired || languageRequired || pasteInterventionRequired || themeInterventionRequired || askjava || login;
+    bool wizardRequired = javaRequired || languageRequired || pasteInterventionRequired || askjava || login;
     if (wizardRequired) {
-        if (!validIcons) {
-            settings()->set("IconTheme", "flat_white");
-        }
-        if (!validWidgets) {
-            settings()->set("ApplicationTheme", "embervale");
-        }
-
         m_themeManager->applyCurrentlySelectedTheme(true);
 
         SetupWizard setupWizard;
@@ -1287,12 +1283,10 @@ bool Application::createSetupWizard()
             setupWizard.addPage(new PasteWizardPage(&setupWizard));
         }
 
-        if (themeInterventionRequired) {
-            setupWizard.addPage(new ThemeWizardPage(&setupWizard));
-        }
-
         if (login) {
-            setupWizard.addPage(new LoginWizardPage(&setupWizard));
+            auto* loginPage = new LoginWizardPage(&setupWizard);
+            setupWizard.addPage(loginPage);
+            connect(loginPage, &LoginWizardPage::signedIn, &setupWizard, &SetupWizard::advance);
         }
         if (setupWizard.exec() != QDialog::Accepted) {
             qWarning() << "Setup wizard was not completed; continuing with the current settings";

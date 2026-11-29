@@ -11,7 +11,9 @@ class LanguageWizardPage : public BaseWizardPage {
 
     virtual ~LanguageWizardPage();
 
-    bool wantsRefreshButton() override;
+    QString title() const override;
+    QString description() const override;
+    bool wantsRefreshButton() const override;
 
     void refresh() override;
 

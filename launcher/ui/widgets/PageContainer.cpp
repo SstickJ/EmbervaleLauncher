@@ -53,6 +53,7 @@
 
 #include "settings/SettingsObject.h"
 
+#include "ui/themes/EmbervaleMotion.h"
 #include "ui/widgets/IconLabel.h"
 
 #include "Application.h"
@@ -226,9 +227,13 @@ void PageContainer::showPage(int row)
         m_currentPage = nullptr;
     }
     if (m_currentPage) {
+        const bool changed = m_pageStack->currentIndex() != m_currentPage->stackIndex;
         m_pageStack->setCurrentIndex(m_currentPage->stackIndex);
         m_header->setText(m_currentPage->displayName());
         m_currentPage->opened();
+        if (changed) {
+            EmbervaleMotion::reveal(m_pageStack->currentWidget());
+        }
     } else {
         m_pageStack->setCurrentIndex(0);
         m_header->setText(QString());

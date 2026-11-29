@@ -36,7 +36,7 @@ class AppearanceWidget : public QWidget {
 
    public:
     // NOTE: loadThemeSettings needs to be called separately
-    explicit AppearanceWidget(bool simple, QWidget* parent = 0);
+    explicit AppearanceWidget(QWidget* parent = nullptr);
     virtual ~AppearanceWidget();
 
    public:
@@ -47,7 +47,7 @@ class AppearanceWidget : public QWidget {
 
    private:
     void applyIconTheme(int index);
-    void applyWidgetTheme(int index);
+    void applyWidgetTheme(const QString& theme);
     void applyCatTheme(int index);
 
     void updateConsolePreview();
@@ -56,5 +56,4 @@ class AppearanceWidget : public QWidget {
     Ui::AppearanceWidget* m_ui;
     bool m_themeSettingsLoaded = false;
     QTextCharFormat m_defaultFormat;
-    bool m_themesOnly;
 };

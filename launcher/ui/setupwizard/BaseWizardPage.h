@@ -1,23 +1,26 @@
 #pragma once
 
 #include <QEvent>
-#include <QWizardPage>
+#include <QWidget>
 
-class BaseWizardPage : public QWizardPage {
+class BaseWizardPage : public QWidget {
    public:
-    explicit BaseWizardPage(QWidget* parent = nullptr) : QWizardPage(parent) {}
-    virtual ~BaseWizardPage() {};
+    explicit BaseWizardPage(QWidget* parent = nullptr) : QWidget(parent) {}
 
-    virtual bool wantsRefreshButton() { return false; }
+    virtual QString title() const = 0;
+    virtual QString description() const = 0;
+    virtual bool wantsRefreshButton() const { return false; }
     virtual void refresh() {}
+    virtual void initializePage() {}
+    virtual bool validatePage() { return true; }
 
    protected:
-    virtual void retranslate() = 0;
+    virtual void retranslate() {}
     void changeEvent(QEvent* event) override
     {
         if (event->type() == QEvent::LanguageChange) {
             retranslate();
         }
-        QWizardPage::changeEvent(event);
+        QWidget::changeEvent(event);
     }
 };

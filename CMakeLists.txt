@@ -262,22 +262,15 @@ elseif(WIN32)
     set(Launcher_SDL_LIBRARY_NAME "SDL3.dll" CACHE STRING "Name of native sdl library")
 endif()
 
-# API Keys
-# NOTE: These API keys are here for convenience. If you rebrand this software or intend to break the terms of service
-# of these platforms, please change these API keys beforehand.
-# Be aware that if you were to use these API keys for malicious purposes they might get revoked, which might cause
-# breakage to thousands of users.
-# If you don't plan to use these features of this software, you can just remove these values.
-
-# By using this key in your builds you accept the terms of use laid down in
-# https://docs.microsoft.com/en-us/legal/microsoft-identity-platform/terms-of-use
+# Online service credentials are supplied by the build maintainer.
 set(Launcher_MSA_CLIENT_ID "" CACHE STRING "Client ID you can get from Microsoft Identity Platform when you register an application")
 
-# By using this key in your builds you accept the terms and conditions laid down in
-# https://support.curseforge.com/en/support/solutions/articles/9000207405-curse-forge-3rd-party-api-terms-and-conditions
-# NOTE: CurseForge requires you to change this if you make any kind of derivative work.
-# This key was issued specifically for Prism Launcher
-set(Launcher_CURSEFORGE_API_KEY "" CACHE STRING "API key for the CurseForge platform")
+# Use an Embervale key approved by CurseForge for distribution in a desktop build.
+# The environment variable keeps the credential out of a local CMake cache or configure command.
+set(Launcher_CURSEFORGE_API_KEY "" CACHE STRING "Approved Embervale API key for the CurseForge platform")
+if(Launcher_CURSEFORGE_API_KEY STREQUAL "" AND DEFINED ENV{EMBERVALE_CURSEFORGE_API_KEY})
+    string(STRIP "$ENV{EMBERVALE_CURSEFORGE_API_KEY}" Launcher_CURSEFORGE_API_KEY)
+endif()
 
 set(Launcher_COMPILER_NAME ${CMAKE_CXX_COMPILER_ID})
 set(Launcher_COMPILER_VERSION ${CMAKE_CXX_COMPILER_VERSION})

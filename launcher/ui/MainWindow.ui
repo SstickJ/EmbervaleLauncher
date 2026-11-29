@@ -161,7 +161,6 @@
     <addaction name="actionViewJavaFolder"/>
 
     <addaction name="separator"/>
-    <addaction name="actionViewWidgetThemeFolder"/>
     <addaction name="actionViewIconThemeFolder"/>
     <addaction name="actionViewCatPackFolder"/>
    </widget>
@@ -696,17 +695,6 @@
    </property>
    <property name="toolTip">
     <string>Open the %1 wiki</string>
-   </property>
-  </action>
-  <action name="actionViewWidgetThemeFolder">
-   <property name="icon">
-    <iconset theme="viewfolder"/>
-   </property>
-   <property name="text">
-    <string>&amp;Widget Themes</string>
-   </property>
-   <property name="toolTip">
-    <string>Open the widget themes folder in a file browser.</string>
    </property>
   </action>
   <action name="actionViewIconThemeFolder">

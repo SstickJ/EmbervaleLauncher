@@ -44,10 +44,8 @@ class ThemeManager {
     bool isValidIconTheme(const QString& id);
     bool isValidApplicationTheme(const QString& id);
     QDir getIconThemesFolder();
-    QDir getApplicationThemesFolder();
     QDir getCatPacksFolder();
     void applyCurrentlySelectedTheme(bool initial = false);
-    void setIconTheme(const QString& name);
     void setApplicationTheme(const QString& name, bool initial = false);
 
     /// @brief Returns the background based on selected and with events (Birthday, XMas, etc.)
@@ -64,21 +62,18 @@ class ThemeManager {
     std::map<QString, std::unique_ptr<ITheme>> m_themes;
     std::map<QString, IconTheme> m_icons;
     QDir m_iconThemeFolder{"iconthemes"};
-    QDir m_applicationThemeFolder{"themes"};
     QDir m_catPacksFolder{"catpacks"};
     std::map<QString, std::unique_ptr<CatPack>> m_catPacks;
-    QPalette m_defaultPalette;
-    QString m_defaultStyle;
     LogColors m_logColors;
 
     void initializeThemes();
     void initializeCatPacks();
     QString addTheme(std::unique_ptr<ITheme> theme);
-    ITheme* getTheme(const QString& themeId);
     QString addIconTheme(IconTheme theme);
     QString addCatPack(std::unique_ptr<CatPack> catPack);
     void initializeIcons();
     void initializeWidgets();
+    void applyIconTheme(const QString& name, const QString& appearance);
 
     // On non-Mac systems, this is a no-op.
     void setTitlebarColorOnMac(WId windowId, const QColor& color);
@@ -90,7 +85,4 @@ class ThemeManager {
 #ifdef Q_OS_MACOS
     NSObject* m_windowTitlebarObserver = nullptr;
 #endif
-
-    static inline const QStringList s_builtinIcons{"pe_colored",  "pe_light", "pe_dark",    "pe_blue", "breeze_light",
-                                                   "breeze_dark", "flat",     "flat_white", "multimc"};
 };

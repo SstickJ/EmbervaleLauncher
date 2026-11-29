@@ -47,6 +47,7 @@ class NewInstanceDialog;
 class PageContainer;
 class QCheckBox;
 class QDialogButtonBox;
+class QLabel;
 class QTabBar;
 class ImportPage;
 class FlamePage;
@@ -95,6 +96,8 @@ class NewInstanceDialog : public QDialog, public BasePageProvider {
 
    private:
     void setupWorkspace();
+    void setupCreateLayout(QLabel* heading);
+    void sizeToCreatePage(BasePage* selected);
     void importIconNow();
     bool eventFilter(QObject* watched, QEvent* event) override;
 

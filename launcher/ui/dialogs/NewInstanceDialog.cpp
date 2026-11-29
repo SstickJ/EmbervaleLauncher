@@ -39,6 +39,7 @@
 #include "StringUtils.h"
 #endif
 #include "Application.h"
+#include "DesktopServices.h"
 #include "ui/pages/modplatform/ModpackProviderBasePage.h"
 #include "ui/pages/modplatform/import_ftb/ImportFTBPage.h"
 #include "ui_NewInstanceDialog.h"
@@ -60,10 +61,13 @@
 #include <QFileDialog>
 #include <QLabel>
 #include <QLayout>
+#include <QLineEdit>
 #include <QPushButton>
+#include <QScrollArea>
 #include <QSignalBlocker>
 #include <QTabBar>
 #include <QTimer>
+#include <QUrlQuery>
 #include <QValidator>
 #include <QVBoxLayout>
 #include <utility>
@@ -76,6 +80,7 @@
 #include "ui/pages/modplatform/legacy_ftb/Page.h"
 #include "ui/pages/modplatform/modrinth/ModrinthPage.h"
 #include "ui/pages/modplatform/technic/TechnicPage.h"
+#include "ui/themes/EmbervaleMotion.h"
 #include "ui/widgets/PageContainer.h"
 
 namespace {
@@ -89,17 +94,64 @@ class CurseForgeSetupPage final : public QWidget, public BasePage {
         auto* iconLabel = new QLabel(this);
         iconLabel->setPixmap(icon().pixmap(QSize(36, 36)));
         layout->addWidget(iconLabel, 0, Qt::AlignLeading);
-        auto* title = new QLabel(NewInstanceDialog::tr("Connect CurseForge"), this);
+        auto* title = new QLabel(NewInstanceDialog::tr("Find a CurseForge modpack"), this);
         title->setObjectName("detailsHeading");
         layout->addWidget(title);
-        auto* description = new QLabel(
-            NewInstanceDialog::tr("Add a CurseForge API key in Settings → Connections → Services, then restart Embervale to browse the catalog."),
-            this);
+        auto* description = new QLabel(NewInstanceDialog::tr("Search the public catalog in your browser."), this);
         description->setWordWrap(true);
         layout->addWidget(description);
+
+        auto* search = new QLineEdit(this);
+        search->setObjectName("curseForgeWebsiteSearch");
+        search->setPlaceholderText(NewInstanceDialog::tr("Modpack name"));
+        search->setAccessibleName(NewInstanceDialog::tr("CurseForge modpack search"));
+        search->setClearButtonEnabled(true);
+        auto* browse = new QPushButton(NewInstanceDialog::tr("Search on CurseForge"), this);
+        browse->setAutoDefault(false);
+        browse->setProperty("embervalePrimary", true);
+        auto* searchRow = new QHBoxLayout();
+        searchRow->addWidget(search, 1);
+        searchRow->addWidget(browse);
+        layout->addLayout(searchRow);
+
+        auto* browserError = new QLabel(NewInstanceDialog::tr("Embervale could not open your web browser."), this);
+        browserError->hide();
+        layout->addWidget(browserError);
+        const auto openCatalog = [search, browserError] {
+            QUrl catalog(QStringLiteral("https://www.curseforge.com/minecraft/search"));
+            QUrlQuery query;
+            query.addQueryItem(QStringLiteral("class"), QStringLiteral("modpacks"));
+            const auto term = search->text().trimmed();
+            if (!term.isEmpty()) {
+                query.addQueryItem(QStringLiteral("search"), QString::fromLatin1(QUrl::toPercentEncoding(term)));
+            }
+            catalog.setQuery(query);
+            browserError->setVisible(!DesktopServices::openUrl(catalog));
+        };
+        connect(search, &QLineEdit::returnPressed, this, openCatalog);
+        connect(browse, &QPushButton::clicked, this, openCatalog);
+
+        auto* connection =
+            new QLabel(NewInstanceDialog::tr(
+                           "In-app results and resolving CurseForge dependencies in ZIP imports require an approved developer connection."),
+                       this);
+        connection->setWordWrap(true);
+        layout->addWidget(connection);
         auto* settings = new QPushButton(NewInstanceDialog::tr("Open Services settings"), this);
+        settings->setAutoDefault(false);
         connect(settings, &QPushButton::clicked, this, [this] { APPLICATION->ShowGlobalSettings(this, "apis"); });
-        layout->addWidget(settings, 0, Qt::AlignLeading);
+        auto* developerAccess = new QPushButton(NewInstanceDialog::tr("About developer access"), this);
+        developerAccess->setAutoDefault(false);
+        connect(developerAccess, &QPushButton::clicked, this, [] {
+            DesktopServices::openUrl(
+                QUrl(QStringLiteral("https://support.curseforge.com/support/solutions/articles/"
+                                    "9000208346-about-the-curseforge-api-and-how-to-apply-for-a-key")));
+        });
+        auto* links = new QHBoxLayout();
+        links->addWidget(settings);
+        links->addWidget(developerAccess);
+        links->addStretch();
+        layout->addLayout(links);
         layout->addStretch();
     }
 
@@ -108,7 +160,7 @@ class CurseForgeSetupPage final : public QWidget, public BasePage {
     QIcon icon() const override { return QIcon(":/icons/multimc/scalable/instances/flame.svg"); }
     QString helpPage() const override { return "Flame-platform"; }
 };
-}
+}  // namespace
 
 NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
                                      const QString& url,
@@ -148,6 +200,9 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
     // NOTE: m_buttons must be initialized before PageContainer, because it indirectly accesses m_buttons through setSuggestedPack! Do not
     // move this below.
     m_buttons = new QDialogButtonBox(QDialogButtonBox::Help | QDialogButtonBox::Ok | QDialogButtonBox::Cancel, this);
+    auto* okButton = m_buttons->button(QDialogButtonBox::Ok);
+    okButton->setObjectName("workflowPrimary");
+    okButton->setProperty("embervalePrimary", true);
 
     m_container = new PageContainer(this, m_workflow == Workflow::Browse ? QStringLiteral("modrinth") : QString(), this);
     m_container->useSidebarStyle(false);
@@ -190,10 +245,8 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
 
     // Bonk Qt over its stupid head and make sure it understands which button is the default one...
     // See: https://stackoverflow.com/questions/24556831/qbuttonbox-set-default-button
-    auto* okButton = m_buttons->button(QDialogButtonBox::Ok);
     okButton->setDefault(true);
     okButton->setAutoDefault(true);
-    okButton->setObjectName("workflowPrimary");
     okButton->setText(m_workflow == Workflow::Browse ? tr("Install modpack") : tr("Create instance"));
     connect(okButton, &QPushButton::clicked, this, &NewInstanceDialog::accept);
 
@@ -232,28 +285,15 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
 void NewInstanceDialog::setupWorkspace()
 {
     ui->verticalLayout->removeWidget(ui->instanceDetailsPanel);
-    ui->detailsLayout->setAlignment(ui->iconButton, Qt::AlignLeading);
-    ui->detailsLayout->addSpacing(5);
-    ui->detailsLayout->addWidget(m_copyTemplateDirCheckbox);
-    ui->detailsLayout->addStretch(1);
-    ui->instanceDetailsPanel->setMinimumWidth(200);
-    ui->instanceDetailsPanel->setMaximumWidth(290);
-
     ui->verticalLayout->setContentsMargins(22, 14, 22, 16);
     ui->verticalLayout->setSpacing(14);
     ui->detailsLayout->setContentsMargins(17, 15, 17, 15);
 
     auto* heading = new QLabel(dialogTitle(), this);
     heading->setObjectName("instanceWorkflowTitle");
-    ui->verticalLayout->addWidget(heading);
 
     m_container->hidePageList();
     m_container->hidePageHeader();
-
-    auto* body = new QHBoxLayout;
-    body->setSpacing(15);
-    auto* content = new QVBoxLayout;
-    content->setSpacing(8);
 
     m_sourceTabs = new QTabBar(this);
     m_sourceTabs->setObjectName("instanceSourceTabs");
@@ -265,7 +305,6 @@ void NewInstanceDialog::setupWorkspace()
     m_sourceTabs->setElideMode(Qt::ElideNone);
     m_sourceTabs->setUsesScrollButtons(true);
     m_sourceTabs->setIconSize({ 17, 17 });
-    content->addWidget(m_sourceTabs);
     for (auto* page : m_container->getPages()) {
         if (!page->shouldDisplay()) {
             continue;
@@ -294,57 +333,155 @@ void NewInstanceDialog::setupWorkspace()
         }
     });
 
-    content->addWidget(m_container, 1);
-    body->addLayout(content, 4);
-    body->addWidget(ui->instanceDetailsPanel, 1);
-    ui->verticalLayout->addLayout(body, 1);
-    ui->verticalLayout->addWidget(m_buttons);
+    if (m_workflow == Workflow::Create) {
+        setupCreateLayout(heading);
+    } else {
+        ui->detailsLayout->setAlignment(ui->iconButton, Qt::AlignLeading);
+        ui->detailsLayout->addWidget(m_copyTemplateDirCheckbox);
+        ui->detailsLayout->addStretch(1);
+        ui->instanceDetailsPanel->setMinimumWidth(200);
+        ui->instanceDetailsPanel->setMaximumWidth(290);
+
+        auto* body = new QHBoxLayout;
+        body->setSpacing(15);
+        auto* catalog = new QVBoxLayout;
+        catalog->setSpacing(8);
+        catalog->addWidget(m_sourceTabs);
+        catalog->addWidget(m_container, 1);
+        body->addLayout(catalog, 4);
+        body->addWidget(ui->instanceDetailsPanel, 1);
+        ui->verticalLayout->addWidget(heading);
+        ui->verticalLayout->addLayout(body, 1);
+        ui->verticalLayout->addWidget(m_buttons);
+    }
 
     setStyleSheet(R"(
         QLabel#instanceWorkflowTitle { font-size: 29px; font-weight: 700; }
-        QTabBar#instanceSourceTabs::tab {
-            background: palette(alternate-base);
-            border: 1px solid palette(mid);
-            border-radius: 8px;
-            margin-right: 5px;
-            padding: 7px 10px;
-        }
-        QTabBar#instanceSourceTabs::tab:hover { border-color: palette(highlight); }
-        QTabBar#instanceSourceTabs::tab:selected {
-            background: palette(button);
-            border-color: palette(highlight);
-            font-weight: 700;
-        }
-        QWidget#instanceDetailsPanel {
+        QWidget#instanceDetailsPanel, QFrame#instanceIdentityCard, QFrame#gameOptionsCard {
             background: palette(alternate-base);
             border: 1px solid palette(mid);
             border-radius: 12px;
         }
-        QWidget#instanceDetailsPanel QLabel { background: transparent; }
+        QWidget#instanceDetailsPanel QLabel, QFrame#instanceIdentityCard QLabel, QFrame#gameOptionsCard QLabel {
+            background: transparent;
+        }
         QLabel#detailsHeading { font-size: 15px; font-weight: 700; }
-        QWidget#instanceDetailsPanel QLineEdit,
-        QWidget#instanceDetailsPanel QComboBox { min-height: 27px; }
+        QFrame#instanceIdentityCard QLabel#nameLabel, QLabel#versionLabel, QLabel#loaderLabel { font-weight: 700; }
+        QFrame#versionDivider { border: none; background: palette(mid); max-height: 1px; }
         QToolButton#iconButton {
             background: palette(base);
             border: 1px solid palette(mid);
             border-radius: 8px;
             padding: 4px;
         }
-        QToolButton#iconButton:hover { border-color: palette(highlight); }
-        QDialogButtonBox QPushButton { min-height: 25px; padding: 4px 12px; }
-        QPushButton#workflowPrimary {
+        QToolButton#iconButton:hover, QToolButton#iconButton:focus { border-color: palette(highlight); }
+        QPushButton[loaderChoice="true"] { text-align: left; }
+        QPushButton[loaderChoice="true"]:checked {
             background: palette(highlight);
             color: palette(highlighted-text);
-            border: 1px solid palette(highlight);
-            border-radius: 7px;
+            border-color: palette(highlight);
             font-weight: 700;
         }
-        QPushButton#workflowPrimary:disabled {
-            background: palette(button);
-            color: palette(placeholder-text);
-            border-color: palette(mid);
-        }
+        QPushButton[loaderChoice="true"]:checked:focus { border-color: palette(window-text); }
     )");
+}
+
+void NewInstanceDialog::setupCreateLayout(QLabel* heading)
+{
+    auto* form = new QWidget(this);
+    form->setMaximumWidth(600);
+    form->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Expanding);
+    auto* formLayout = new QVBoxLayout(form);
+    formLayout->setContentsMargins(0, 0, 0, 0);
+    formLayout->setSpacing(12);
+    formLayout->addWidget(heading);
+    formLayout->addWidget(m_sourceTabs);
+
+    auto* scroll = new QScrollArea(form);
+    scroll->setFrameShape(QFrame::NoFrame);
+    scroll->setWidgetResizable(true);
+    auto* content = new QWidget;
+    auto* contentLayout = new QVBoxLayout(content);
+    contentLayout->setContentsMargins(0, 0, 0, 0);
+    contentLayout->setSpacing(12);
+    scroll->setWidget(content);
+    formLayout->addWidget(scroll, 1);
+
+    auto* identity = new QFrame(content);
+    identity->setObjectName("instanceIdentityCard");
+    auto* identityLayout = new QHBoxLayout(identity);
+    identityLayout->setContentsMargins(16, 12, 16, 12);
+    identityLayout->setSpacing(13);
+    auto* nameLayout = new QVBoxLayout;
+    nameLayout->setSpacing(5);
+    ui->detailsLayout->removeWidget(ui->iconButton);
+    ui->detailsLayout->removeWidget(ui->nameLabel);
+    ui->detailsLayout->removeWidget(ui->instNameTextBox);
+    ui->iconButton->setIconSize({ 37, 37 });
+    ui->nameLabel->setText(tr("Instance &name"));
+    identityLayout->addWidget(ui->iconButton, 0, Qt::AlignVCenter);
+    nameLayout->addWidget(ui->nameLabel);
+    nameLayout->addWidget(ui->instNameTextBox);
+    identityLayout->addLayout(nameLayout, 1);
+    contentLayout->addWidget(identity);
+
+    m_container->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+    sizeToCreatePage(m_container->selectedPage());
+    contentLayout->addWidget(m_container);
+
+    ui->detailsHeading->hide();
+    auto* options = new QPushButton(tr("Instance options"), content);
+    options->setObjectName("instanceOptionsButton");
+    options->setToolTip(tr("Group, install location, and instance template"));
+    options->setCheckable(true);
+    options->setAutoDefault(false);
+    options->setIcon(QIcon(":/backgrounds/chevron-down.svg"));
+    contentLayout->addWidget(options, 0, Qt::AlignLeading);
+
+    for (auto* widget : { static_cast<QWidget*>(ui->groupLabel), static_cast<QWidget*>(ui->groupBox),
+                          static_cast<QWidget*>(ui->instDirLabel), static_cast<QWidget*>(ui->instDirBox) }) {
+        ui->detailsLayout->removeWidget(widget);
+    }
+    auto* optionsLayout = new QGridLayout;
+    optionsLayout->setHorizontalSpacing(12);
+    optionsLayout->setColumnStretch(0, 1);
+    optionsLayout->setColumnStretch(1, 1);
+    optionsLayout->addWidget(ui->groupLabel, 0, 0);
+    optionsLayout->addWidget(ui->groupBox, 1, 0);
+    optionsLayout->addWidget(ui->instDirLabel, 0, 1);
+    optionsLayout->addWidget(ui->instDirBox, 1, 1);
+    ui->detailsLayout->addLayout(optionsLayout);
+    ui->detailsLayout->addWidget(m_copyTemplateDirCheckbox);
+    contentLayout->addWidget(ui->instanceDetailsPanel);
+    ui->instanceDetailsPanel->hide();
+    contentLayout->addStretch(1);
+    connect(options, &QPushButton::toggled, this, [this, options, scroll](bool expanded) {
+        ui->instanceDetailsPanel->setVisible(expanded);
+        EmbervaleMotion::reveal(ui->instanceDetailsPanel);
+        options->setIcon(QIcon(expanded ? ":/backgrounds/chevron-up.svg" : ":/backgrounds/chevron-down.svg"));
+        if (expanded) {
+            QTimer::singleShot(0, scroll, [this, scroll] { scroll->ensureWidgetVisible(ui->instanceDetailsPanel); });
+        }
+    });
+
+    formLayout->addWidget(m_buttons);
+    auto* centeredLayout = new QHBoxLayout;
+    centeredLayout->setSpacing(0);
+    centeredLayout->addStretch(1);
+    centeredLayout->addWidget(form, 100);
+    centeredLayout->addStretch(1);
+    ui->verticalLayout->addLayout(centeredLayout, 1);
+}
+
+void NewInstanceDialog::sizeToCreatePage(BasePage* selected)
+{
+    for (auto* page : m_container->getPages()) {
+        auto* widget = dynamic_cast<QWidget*>(page);
+        auto policy = widget->sizePolicy();
+        policy.setVerticalPolicy(page == selected ? QSizePolicy::Preferred : QSizePolicy::Ignored);
+        widget->setSizePolicy(policy);
+    }
+    m_container->layout()->invalidate();
 }
 
 void NewInstanceDialog::selectPage(const QString& pageId)
@@ -624,6 +761,7 @@ void NewInstanceDialog::selectedPageChanged(BasePage* previous, BasePage* select
 {
     setSuggestedPack();
     if (m_workflow == Workflow::Create) {
+        sizeToCreatePage(selected);
         m_buttons->button(QDialogButtonBox::Ok)->setText(selected->id() == "vanilla" ? tr("Create instance") : tr("Import instance"));
     }
     auto* prevPage = dynamic_cast<ModpackProviderBasePage*>(previous);

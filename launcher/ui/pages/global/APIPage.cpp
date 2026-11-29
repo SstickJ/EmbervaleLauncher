@@ -149,6 +149,10 @@ void APIPage::loadSettings()
     ui->legacyFMLLibsURL->setText(fmlLibsURL);
     QString flameKey = s->get("FlameKeyOverride").toString();
     ui->flameKey->setText(flameKey);
+    const bool hasBundledCurseForgeKey = !BuildConfig.FLAME_API_KEY.isEmpty();
+    ui->flameKey->setPlaceholderText(hasBundledCurseForgeKey ? tr("Use Embervale's connection") : tr("Enter an approved developer key"));
+    ui->flameKeyHint->setText(hasBundledCurseForgeKey ? tr("This build includes a CurseForge connection.")
+                                                      : tr("An approved CurseForge key enables in-app search and downloads."));
     QString modrinthToken = s->get("ModrinthToken").toString();
     ui->modrinthToken->setText(modrinthToken);
     QString customUserAgent = s->get("UserAgentOverride").toString();
@@ -196,8 +200,12 @@ void APIPage::applySettings()
     s->set("MetaURLOverride", metaURL.toString());
     s->set("ResourceURLOverride", resourceURL.toString());
     s->set("LegacyFMLLibsURLOverride", fmlLibsURL.toString());
-    QString flameKey = ui->flameKey->text();
+    const auto flameKey = ui->flameKey->text().trimmed();
+    const bool curseForgeKeyChanged = flameKey != s->get("FlameKeyOverride").toString();
     s->set("FlameKeyOverride", flameKey);
+    if (curseForgeKeyChanged) {
+        APPLICATION->updateCapabilities();
+    }
     QString modrinthToken = ui->modrinthToken->text();
     s->set("ModrinthToken", modrinthToken);
     s->set("UserAgentOverride", ui->userAgentLineEdit->text());

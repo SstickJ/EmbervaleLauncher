@@ -13,9 +13,13 @@ class LoginWizardPage : public BaseWizardPage {
     explicit LoginWizardPage(QWidget* parent = nullptr);
     ~LoginWizardPage();
 
-    void initializePage() override;
-    bool validatePage() override;
+    QString title() const override;
+    QString description() const override;
     void retranslate() override;
+
+   signals:
+    void signedIn();
+
    private slots:
     void on_pushButton_clicked();
 
