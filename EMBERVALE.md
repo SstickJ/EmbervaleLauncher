@@ -1,6 +1,8 @@
 # Embervale Launcher
 
-Embervale is an independent Minecraft Java Edition launcher based on Prism Launcher. Open **New instance** to create a fresh installation or switch to **Import archive**. **Browse modpacks** has tabs for Modrinth, CurseForge, and the other catalogs. The same window contains the library, launcher settings, instance management, logs, and release notes. Search filters the library by instance name or group. In **New instance**, use the version and mod loader controls, then expand **Instance options** to change the group, storage location, or template. Change between **Embervale Dark** and **Embervale Light**, or turn off animations, in **Settings → Launcher → Appearance**.
+Embervale is an independent Minecraft Java Edition launcher based on Prism Launcher. Open **New instance** to create a fresh installation or switch to **Import archive**. **Browse modpacks** has tabs for Modrinth, CurseForge, and the other catalogs. The same window contains the library, launcher settings, instance management, logs, and release notes. Search filters the library by instance name or group.
+
+Browse modpacks shows pack cards and opens details when you select a result. Expand **Install options** for the name, group, and install location. In **Manage instance → Version**, use the search field to find components and **More actions** for component maintenance, advanced installation, and instance folders. Settings uses a sidebar, with separate panels for storage, mods, and console options under **General**. In **New instance**, use the version and mod loader controls, then expand **Instance options** to change the group, storage location, or template. Change between **Embervale Dark** and **Embervale Light**, or turn off animations, in **Settings → Launcher → Appearance**.
 
 ## Run on Windows
 
@@ -10,7 +12,7 @@ Open **News & updates** to read release notes and check the installed version ag
 
 ## Online services
 
-Microsoft sign-in requires a compatible Microsoft application client ID. You can set `Launcher_MSA_CLIENT_ID` at configure time or enter a client ID under **Settings → Connections → Services** and restart Embervale.
+Microsoft sign-in requires an Embervale application approved by Mojang for Minecraft services. Release maintainers can supply the public Application (client) ID at configure time through `EMBERVALE_MSA_CLIENT_ID` or `Launcher_MSA_CLIENT_ID`. In a preview build without a bundled ID, use **Configure Microsoft sign-in** in **Accounts** to open **Services**, enter the approved ID, and save. Return to **Accounts** to add your Microsoft account. Setup uses a public application registration and never needs a client secret. [Minecraft app approval](https://aka.ms/mce-reviewappid)
 
 On **Browse modpacks → CurseForge**, Embervale opens public search results in your browser when this build has no developer connection. CurseForge's Core API requires a developer key for in-app results and for resolving CurseForge dependencies in ZIP imports. If you already have an approved key, save it under **Settings → Connections → Services**, then return to **Browse modpacks → CurseForge**. [CurseForge developer access](https://support.curseforge.com/support/solutions/articles/9000208346-about-the-curseforge-api-and-how-to-apply-for-a-key)
 

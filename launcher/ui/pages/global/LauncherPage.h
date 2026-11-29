@@ -45,6 +45,8 @@
 class QTextCharFormat;
 class SettingsObject;
 
+class QTabWidget;
+
 namespace Ui {
 class LauncherPage;
 }
@@ -82,4 +84,5 @@ class LauncherPage : public QWidget, public BasePage {
 
    private:
     Ui::LauncherPage* ui;
+    QTabWidget* m_sections = nullptr;
 };

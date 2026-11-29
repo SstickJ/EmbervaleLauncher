@@ -57,6 +57,9 @@
 
 #include <QApplication>
 #include <QProcess>
+#include <QScrollArea>
+#include <QTabWidget>
+#include <QVBoxLayout>
 
 // FIXME: possibly move elsewhere
 enum InstSortMode {
@@ -71,6 +74,31 @@ enum InstSortMode {
 LauncherPage::LauncherPage(QWidget* parent) : QWidget(parent), ui(new Ui::LauncherPage)
 {
     ui->setupUi(this);
+    m_sections = new QTabWidget(this);
+    m_sections->setDocumentMode(true);
+    ui->scrollArea->hide();
+    ui->verticalLayout->addWidget(m_sections);
+    const auto addSection = [this](std::initializer_list<QWidget*> cards) {
+        auto* scroll = new QScrollArea(m_sections);
+        scroll->setWidgetResizable(true);
+        scroll->setFrameShape(QFrame::NoFrame);
+        auto* contents = new QWidget;
+        auto* stack = new QVBoxLayout(contents);
+        stack->setContentsMargins(12, 12, 12, 12);
+        stack->setSpacing(14);
+        for (auto* card : cards) {
+            ui->verticalLayout_8->removeWidget(card);
+            stack->addWidget(card);
+        }
+        stack->addStretch();
+        scroll->setWidget(contents);
+        m_sections->addTab(scroll, {});
+    };
+    addSection({ ui->userInterfaceBox, ui->updateSettingsBox });
+    addSection({ ui->foldersBox, ui->additionalInstDirsGroupBox });
+    addSection({ ui->modsBox, ui->instanceBox });
+    addSection({ ui->groupBox_2, ui->tasksBox });
+    retranslate();
 
     ui->sortingModeGroup->setId(ui->sortByNameBtn, Sort_Name);
     ui->sortingModeGroup->setId(ui->sortLastLaunchedBtn, Sort_LastLaunch);
@@ -387,4 +415,8 @@ void LauncherPage::loadSettings()
 void LauncherPage::retranslate()
 {
     ui->retranslateUi(this);
+    m_sections->setTabText(0, tr("Library"));
+    m_sections->setTabText(1, tr("Storage"));
+    m_sections->setTabText(2, tr("Mods and instances"));
+    m_sections->setTabText(3, tr("Console and tasks"));
 }

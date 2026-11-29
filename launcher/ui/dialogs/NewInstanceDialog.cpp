@@ -53,19 +53,29 @@
 #include "VersionSelectDialog.h"
 #include "ui/dialogs/CustomMessageBox.h"
 
+#include <QAbstractItemView>
 #include <QCheckBox>
 #include <QComboBox>
 #include <QDialogButtonBox>
 #include <QDir>
 #include <QDirListing>
 #include <QFileDialog>
+#include <QFrame>
+#include <QGridLayout>
+#include <QItemSelectionModel>
 #include <QLabel>
 #include <QLayout>
 #include <QLineEdit>
+#include <QListView>
+#include <QPainter>
 #include <QPushButton>
 #include <QScrollArea>
 #include <QSignalBlocker>
+#include <QSplitter>
+#include <QStyledItemDelegate>
 #include <QTabBar>
+#include <QTextBrowser>
+#include <QTextLayout>
 #include <QTimer>
 #include <QUrlQuery>
 #include <QValidator>
@@ -82,8 +92,190 @@
 #include "ui/pages/modplatform/technic/TechnicPage.h"
 #include "ui/themes/EmbervaleMotion.h"
 #include "ui/widgets/PageContainer.h"
+#include "ui/widgets/ProjectItem.h"
 
 namespace {
+QString catalogTitle(const QModelIndex& index)
+{
+    const QString title = index.data(UserDataTypes::TITLE).toString();
+    return title.isEmpty() ? index.data(Qt::DisplayRole).toString() : title;
+}
+
+class CatalogCardDelegate final : public QStyledItemDelegate {
+   public:
+    using QStyledItemDelegate::QStyledItemDelegate;
+
+    QSize sizeHint(const QStyleOptionViewItem&, const QModelIndex&) const override { return { 222, 100 }; }
+
+    void paint(QPainter* painter, const QStyleOptionViewItem& option, const QModelIndex& index) const override
+    {
+        QStyleOptionViewItem item(option);
+        initStyleOption(&item, index);
+        const bool selected = item.state.testFlag(QStyle::State_Selected);
+        const bool focused = item.state.testFlag(QStyle::State_HasFocus);
+        const bool hovered = item.state.testFlag(QStyle::State_MouseOver);
+        const QRect card = item.rect.adjusted(3, 3, -3, -3);
+
+        painter->save();
+        painter->setClipRect(card);
+        painter->setRenderHint(QPainter::Antialiasing);
+        painter->setPen(item.palette.color(selected || focused ? QPalette::Highlight : QPalette::Mid));
+        painter->setBrush(item.palette.color(selected || hovered ? QPalette::Button : QPalette::AlternateBase));
+        painter->drawRoundedRect(QRectF(card).adjusted(0.5, 0.5, -0.5, -0.5), 10, 10);
+
+        const QRect icon(card.left() + 12, card.top() + 12, 34, 34);
+        item.icon.paint(painter, icon);
+        const QRect titleRect(icon.right() + 9, icon.top(), qMax(0, card.right() - icon.right() - 20), icon.height());
+        auto titleFont = item.font;
+        titleFont.setBold(true);
+        const QFontMetrics titleMetrics(titleFont);
+        painter->setFont(titleFont);
+        painter->setPen(item.palette.color(selected ? QPalette::Link : QPalette::WindowText));
+        painter->drawText(titleRect, Qt::AlignLeft | Qt::AlignVCenter,
+                          titleMetrics.elidedText(catalogTitle(index), Qt::ElideRight, titleRect.width()));
+
+        QString description = index.data(UserDataTypes::DESCRIPTION).toString();
+        if (description.isEmpty()) {
+            description = index.data(Qt::ToolTipRole).toString();
+        }
+        const auto descriptionRect = card.adjusted(12, 52, -12, -9);
+        painter->setFont(item.font);
+        painter->setPen(item.palette.color(QPalette::PlaceholderText));
+        const auto summary = description.simplified();
+        const QFontMetrics descriptionMetrics(item.font);
+        QTextLayout text(summary, item.font);
+        text.beginLayout();
+        if (auto firstLine = text.createLine(); firstLine.isValid()) {
+            firstLine.setLineWidth(descriptionRect.width());
+            const auto firstLength = firstLine.textLength();
+            if (descriptionRect.height() >= 2 * descriptionMetrics.lineSpacing() && firstLength < summary.size()) {
+                painter->drawText(descriptionRect, Qt::AlignTop | Qt::AlignLeading, summary.left(firstLength).trimmed());
+                painter->drawText(descriptionRect.translated(0, descriptionMetrics.lineSpacing()), Qt::AlignTop | Qt::AlignLeading,
+                                  descriptionMetrics.elidedText(summary.mid(firstLength).trimmed(), Qt::ElideRight, descriptionRect.width()));
+            } else {
+                painter->drawText(descriptionRect, Qt::AlignTop | Qt::AlignLeading,
+                                  descriptionMetrics.elidedText(summary, Qt::ElideRight, descriptionRect.width()));
+            }
+        }
+        text.endLayout();
+        painter->restore();
+    }
+};
+
+void styleCatalogResults(QAbstractItemView* results)
+{
+    results->setProperty("embervaleCatalogResults", true);
+    results->setMouseTracking(true);
+    results->setAlternatingRowColors(false);
+    results->setVerticalScrollMode(QAbstractItemView::ScrollPerPixel);
+    results->setItemDelegate(new CatalogCardDelegate(results));
+    if (auto* list = qobject_cast<QListView*>(results)) {
+        list->setViewMode(QListView::IconMode);
+        list->setFlow(QListView::LeftToRight);
+        list->setWrapping(true);
+        list->setResizeMode(QListView::Adjust);
+        list->setMovement(QListView::Static);
+        list->setDragEnabled(false);
+        list->setGridSize(QSize(222, 100));
+        list->setUniformItemSizes(true);
+    }
+}
+
+void arrangeCatalog(QWidget* page)
+{
+    auto* results = page->findChild<QAbstractItemView*>("packView");
+    auto* search = page->findChild<QLineEdit*>("searchEdit");
+    auto* description = page->findChild<QTextBrowser*>("packDescription");
+    auto* versions = page->findChild<QComboBox*>("versionSelectionBox");
+    if (!results || !search || !description || !versions) {
+        for (const QString& name : { QStringLiteral("publicPackList"), QStringLiteral("thirdPartyPackList"),
+                                    QStringLiteral("privatePackList") }) {
+            if (auto* list = page->findChild<QAbstractItemView*>(name)) {
+                styleCatalogResults(list);
+            }
+        }
+        return;
+    }
+
+    auto* providerSplitter = page->findChild<QSplitter*>("splitter");
+    auto* filters = providerSplitter ? providerSplitter->widget(0) : nullptr;
+    auto* sort = page->findChild<QComboBox*>("sortByBox");
+    auto* filterButton = page->findChild<QPushButton*>("filterButton");
+    if (auto* oldVersionLabel = page->findChild<QLabel*>("label")) {
+        oldVersionLabel->hide();
+    }
+    styleCatalogResults(results);
+
+    auto* catalog = new QWidget(page);
+    auto* catalogLayout = new QVBoxLayout(catalog);
+    catalogLayout->setContentsMargins(0, 0, 0, 0);
+    catalogLayout->setSpacing(10);
+
+    auto* bar = new QHBoxLayout;
+    bar->setSpacing(9);
+    search->setClearButtonEnabled(true);
+    search->setPlaceholderText(NewInstanceDialog::tr("Search modpacks"));
+    bar->addWidget(search, 1);
+    if (sort) {
+        bar->addWidget(sort);
+    }
+    if (filterButton) {
+        filterButton->setText(NewInstanceDialog::tr("Filters"));
+        bar->addWidget(filterButton);
+    }
+    catalogLayout->addLayout(bar);
+
+    auto* body = new QHBoxLayout;
+    body->setSpacing(10);
+    if (filters) {
+        const bool shown = !filters->isHidden();
+        body->addWidget(filters);
+        filters->setVisible(shown);
+    }
+    body->addWidget(results, 1);
+
+    auto* details = new QFrame(catalog);
+    details->setObjectName("catalogDetails");
+    details->setMinimumWidth(214);
+    details->setMaximumWidth(410);
+    auto* detailsLayout = new QVBoxLayout(details);
+    detailsLayout->setContentsMargins(14, 13, 14, 13);
+    detailsLayout->setSpacing(8);
+    auto* heading = new QLabel(details);
+    heading->setObjectName("catalogPackTitle");
+    heading->setTextFormat(Qt::PlainText);
+    heading->setWordWrap(true);
+    detailsLayout->addWidget(heading);
+    detailsLayout->addWidget(description, 1);
+
+    auto* versionLabel = new QLabel(NewInstanceDialog::tr("Pack &version"), details);
+    versionLabel->setBuddy(versions);
+    versions->setMinimumContentsLength(8);
+    versions->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
+    detailsLayout->addWidget(versionLabel);
+    detailsLayout->addWidget(versions);
+    body->addWidget(details, 1);
+    catalogLayout->addLayout(body, 1);
+    if (providerSplitter) {
+        providerSplitter->hide();
+    }
+    if (auto* column = qobject_cast<QBoxLayout*>(page->layout())) {
+        column->addWidget(catalog, 1);
+    } else if (auto* grid = qobject_cast<QGridLayout*>(page->layout())) {
+        const int row = grid->rowCount();
+        grid->addWidget(catalog, row, 0, 1, grid->columnCount());
+        grid->setRowStretch(row, 1);
+    }
+
+    const auto showDetails = [details, heading](const QModelIndex& current) {
+        heading->setText(catalogTitle(current));
+        details->setVisible(current.isValid());
+        EmbervaleMotion::reveal(details);
+    };
+    QObject::connect(results->selectionModel(), &QItemSelectionModel::currentChanged, details, showDetails);
+    showDetails(results->currentIndex());
+}
+
 class CurseForgeSetupPage final : public QWidget, public BasePage {
    public:
     explicit CurseForgeSetupPage(QWidget* parent) : QWidget(parent)
@@ -336,23 +528,54 @@ void NewInstanceDialog::setupWorkspace()
     if (m_workflow == Workflow::Create) {
         setupCreateLayout(heading);
     } else {
-        ui->detailsLayout->setAlignment(ui->iconButton, Qt::AlignLeading);
-        ui->detailsLayout->addWidget(m_copyTemplateDirCheckbox);
-        ui->detailsLayout->addStretch(1);
-        ui->instanceDetailsPanel->setMinimumWidth(200);
-        ui->instanceDetailsPanel->setMaximumWidth(290);
+        for (auto* page : m_container->getPages()) {
+            if (auto* widget = dynamic_cast<QWidget*>(page)) {
+                arrangeCatalog(widget);
+            }
+        }
 
-        auto* body = new QHBoxLayout;
-        body->setSpacing(15);
-        auto* catalog = new QVBoxLayout;
-        catalog->setSpacing(8);
-        catalog->addWidget(m_sourceTabs);
-        catalog->addWidget(m_container, 1);
-        body->addLayout(catalog, 4);
-        body->addWidget(ui->instanceDetailsPanel, 1);
+        auto* options = new QPushButton(tr("Install options"), this);
+        options->setCheckable(true);
+        options->setAutoDefault(false);
+        options->setIcon(QIcon(":/backgrounds/chevron-down.svg"));
+        ui->detailsHeading->hide();
+        for (auto* widget : { static_cast<QWidget*>(ui->iconButton), static_cast<QWidget*>(ui->nameLabel),
+                              static_cast<QWidget*>(ui->instNameTextBox), static_cast<QWidget*>(ui->groupLabel),
+                              static_cast<QWidget*>(ui->groupBox), static_cast<QWidget*>(ui->instDirLabel),
+                              static_cast<QWidget*>(ui->instDirBox) }) {
+            ui->detailsLayout->removeWidget(widget);
+        }
+        auto* installFields = new QGridLayout;
+        installFields->setHorizontalSpacing(10);
+        installFields->addWidget(ui->iconButton, 0, 0, 2, 1);
+        installFields->addWidget(ui->nameLabel, 0, 1);
+        installFields->addWidget(ui->instNameTextBox, 1, 1);
+        installFields->addWidget(ui->groupLabel, 0, 2);
+        installFields->addWidget(ui->groupBox, 1, 2);
+        installFields->addWidget(ui->instDirLabel, 0, 3);
+        installFields->addWidget(ui->instDirBox, 1, 3);
+        installFields->setColumnStretch(1, 2);
+        installFields->setColumnStretch(2, 1);
+        installFields->setColumnStretch(3, 1);
+        ui->detailsLayout->addLayout(installFields);
+        ui->detailsLayout->addWidget(m_copyTemplateDirCheckbox);
+        ui->instanceDetailsPanel->hide();
+        connect(options, &QPushButton::toggled, this, [this, options](bool expanded) {
+            ui->instanceDetailsPanel->setVisible(expanded);
+            options->setIcon(QIcon(expanded ? ":/backgrounds/chevron-up.svg" : ":/backgrounds/chevron-down.svg"));
+            EmbervaleMotion::reveal(ui->instanceDetailsPanel);
+        });
+
+        auto* footer = new QHBoxLayout;
+        footer->setSpacing(10);
+        footer->addWidget(options);
+        footer->addStretch();
+        footer->addWidget(m_buttons);
         ui->verticalLayout->addWidget(heading);
-        ui->verticalLayout->addLayout(body, 1);
-        ui->verticalLayout->addWidget(m_buttons);
+        ui->verticalLayout->addWidget(m_sourceTabs);
+        ui->verticalLayout->addWidget(m_container, 1);
+        ui->verticalLayout->addWidget(ui->instanceDetailsPanel);
+        ui->verticalLayout->addLayout(footer);
     }
 
     setStyleSheet(R"(
@@ -365,6 +588,10 @@ void NewInstanceDialog::setupWorkspace()
         QWidget#instanceDetailsPanel QLabel, QFrame#instanceIdentityCard QLabel, QFrame#gameOptionsCard QLabel {
             background: transparent;
         }
+        QAbstractItemView[embervaleCatalogResults="true"] { background: transparent; border: none; }
+        QFrame#catalogDetails { background: palette(base); border: 1px solid palette(mid); border-radius: 12px; }
+        QTextBrowser#packDescription { background: transparent; border: none; }
+        QLabel#catalogPackTitle { font-size: 18px; font-weight: 700; }
         QLabel#detailsHeading { font-size: 15px; font-weight: 700; }
         QFrame#instanceIdentityCard QLabel#nameLabel, QLabel#versionLabel, QLabel#loaderLabel { font-weight: 700; }
         QFrame#versionDivider { border: none; background: palette(mid); max-height: 1px; }

@@ -44,6 +44,7 @@
 #include <QRegularExpression>
 #include <QStandardPaths>
 #include <QTabBar>
+#include <QUuid>
 #include <QValidator>
 #include <QVariant>
 
@@ -60,9 +61,6 @@ APIPage::APIPage(QWidget* parent) : QWidget(parent), ui(new Ui::APIPage)
                              static_cast<int>(PasteUpload::Type::PasteGG), static_cast<int>(PasteUpload::Type::Hastebin) };
 
     static const QRegularExpression s_validUrlRegExp("https?://.+");
-    static const QRegularExpression s_validMSAClientID(
-        QRegularExpression::anchoredPattern("[0-9a-f]{8}-[0-9a-f]{4}-4[0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}"));
-
     ui->setupUi(this);
 
     for (auto pasteType : comboBoxEntries) {
@@ -78,7 +76,6 @@ APIPage::APIPage(QWidget* parent) : QWidget(parent), ui(new Ui::APIPage)
     ui->resourceURL->setValidator(new QRegularExpressionValidator(s_validUrlRegExp, ui->resourceURL));
     ui->baseURLEntry->setValidator(new QRegularExpressionValidator(s_validUrlRegExp, ui->baseURLEntry));
     ui->legacyFMLLibsURL->setValidator(new QRegularExpressionValidator(s_validUrlRegExp, ui->legacyFMLLibsURL));
-    ui->msaClientID->setValidator(new QRegularExpressionValidator(s_validMSAClientID, ui->msaClientID));
 
     ui->metaURL->setPlaceholderText(BuildConfig.META_URL);
     ui->resourceURL->setPlaceholderText(BuildConfig.DEFAULT_RESOURCE_BASE);
@@ -141,6 +138,7 @@ void APIPage::loadSettings()
 
     QString msaClientID = s->get("MSAClientIDOverride").toString();
     ui->msaClientID->setText(msaClientID);
+    updateMicrosoftSignInHint();
     QString metaURL = s->get("MetaURLOverride").toString();
     ui->metaURL->setText(metaURL);
     QString resourceURL = s->get("ResourceURLOverride").toString();
@@ -167,8 +165,9 @@ void APIPage::applySettings()
     s->set("PastebinType", ui->pasteTypeComboBox->currentData().toInt());
     s->set("PastebinCustomAPIBase", ui->baseURLEntry->text());
 
-    QString msaClientID = ui->msaClientID->text();
-    s->set("MSAClientIDOverride", msaClientID);
+    const auto microsoftAppId = ui->msaClientID->text().trimmed();
+    const bool microsoftAppIdChanged = microsoftAppId != s->get("MSAClientIDOverride").toString();
+    s->set("MSAClientIDOverride", microsoftAppId);
     QUrl metaURL(ui->metaURL->text());
     QUrl resourceURL(ui->resourceURL->text());
     QUrl fmlLibsURL(ui->legacyFMLLibsURL->text());
@@ -203,7 +202,7 @@ void APIPage::applySettings()
     const auto flameKey = ui->flameKey->text().trimmed();
     const bool curseForgeKeyChanged = flameKey != s->get("FlameKeyOverride").toString();
     s->set("FlameKeyOverride", flameKey);
-    if (curseForgeKeyChanged) {
+    if (curseForgeKeyChanged || microsoftAppIdChanged) {
         APPLICATION->updateCapabilities();
     }
     QString modrinthToken = ui->modrinthToken->text();
@@ -214,11 +213,29 @@ void APIPage::applySettings()
 
 bool APIPage::apply()
 {
+    const auto microsoftAppId = ui->msaClientID->text().trimmed();
+    if (!microsoftAppId.isEmpty() && QUuid::fromString(microsoftAppId).isNull()) {
+        QMessageBox::warning(this, tr("Invalid Microsoft application ID"),
+                             tr("Enter the Application (client) ID from the Embervale app registration."));
+        ui->msaClientID->setFocus();
+        return false;
+    }
     applySettings();
+    updateMicrosoftSignInHint();
     return true;
 }
 
 void APIPage::retranslate()
 {
     ui->retranslateUi(this);
+    updateMicrosoftSignInHint();
+}
+
+void APIPage::updateMicrosoftSignInHint()
+{
+    const bool bundled = !QUuid::fromString(BuildConfig.MSA_CLIENT_ID.trimmed()).isNull();
+    ui->msaClientID->setPlaceholderText(bundled ? tr("Use Embervale's built-in application ID") : tr("Enter an approved application ID"));
+    ui->microsoftSignInHint->setText(
+        bundled ? tr("This build includes a Microsoft application ID. Leave this blank to use it.")
+                : tr("Use the Application (client) ID for an Embervale app approved for Minecraft services."));
 }

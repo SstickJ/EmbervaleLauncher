@@ -23,6 +23,14 @@ HintOverrideProxyStyle::HintOverrideProxyStyle(QStyle* style) : QProxyStyle(styl
     setObjectName(baseStyle()->objectName());
 }
 
+int HintOverrideProxyStyle::pixelMetric(PixelMetric metric, const QStyleOption* option, const QWidget* widget) const
+{
+    if (metric == PM_LayoutHorizontalSpacing || metric == PM_LayoutVerticalSpacing) {
+        return qMax(9, QProxyStyle::pixelMetric(metric, option, widget));
+    }
+    return QProxyStyle::pixelMetric(metric, option, widget);
+}
+
 int HintOverrideProxyStyle::styleHint(QStyle::StyleHint hint,
                                       const QStyleOption* option,
                                       const QWidget* widget,

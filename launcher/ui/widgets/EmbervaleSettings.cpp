@@ -38,10 +38,15 @@ EmbervaleSettings::EmbervaleSettings(BasePageProvider* provider, QString initial
 
     const auto names = groupNames();
     for (int group = 0; group < names.size(); ++group) {
-        auto* button = navigationButton(this, "settingsSection");
-        connect(button, &QToolButton::clicked, this, [this, group] { selectGroup(group); });
-        m_groupRow->insertWidget(m_groupRow->count() - 1, button);
-        m_groups.append(button);
+        auto* heading = new QLabel(this);
+        heading->setObjectName("settingsCategory");
+        auto* links = new QVBoxLayout;
+        links->setSpacing(5);
+        m_groupRow->insertWidget(m_groupRow->count() - 1, heading);
+        m_groupRow->insertLayout(m_groupRow->count() - 1, links);
+        m_groupRow->insertSpacing(m_groupRow->count() - 1, 9);
+        m_groups.append(heading);
+        m_groupLinks.append(links);
     }
     const auto pages = provider->getPages();
     for (auto* page : pages) {
@@ -53,12 +58,22 @@ EmbervaleSettings::EmbervaleSettings(BasePageProvider* provider, QString initial
         }
         widget->setParent(m_stack, Qt::Widget);
         page->setParentContainer(this);
-        const int stackIndex = m_stack->addWidget(widget);
+        QWidget* panel = widget;
+        if (m_mode == Mode::Global && page->id() != "launcher-settings") {
+            auto* scroll = new QScrollArea(m_stack);
+            scroll->setFrameShape(QFrame::NoFrame);
+            scroll->setWidgetResizable(true);
+            scroll->setWidget(widget);
+            panel = scroll;
+        }
+        const int stackIndex = m_stack->addWidget(panel);
         auto* button = navigationButton(this, "settingsTab");
         button->setIconSize(QSize(15, 15));
         connect(button, &QToolButton::clicked, this, [this, page] { showPage(page); });
-        m_tabRow->insertWidget(m_tabRow->count() - 1, button);
-        m_entries.append({ page, button, groupFor(page->id()), stackIndex });
+        const auto group = groupFor(page->id());
+        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        m_groupLinks[group]->addWidget(button);
+        m_entries.append({ page, button, group, stackIndex });
     }
     retranslate();
     selectPage(std::move(initialPage));
@@ -67,48 +82,34 @@ EmbervaleSettings::EmbervaleSettings(BasePageProvider* provider, QString initial
 void EmbervaleSettings::buildLayout()
 {
     setStyleSheet(QStringLiteral(R"(
-        QFrame#settingsHeader, QFrame#settingsFooter {
+        QFrame#settingsRail {
             background: palette(base);
             border: 1px solid palette(mid);
             border-radius: 12px;
         }
-        QLabel#settingsTitle { font-size: 26px; font-weight: 800; }
-        QLabel#settingsPageTitle { font-size: 19px; font-weight: 700; }
-        QToolButton#settingsSection, QToolButton#settingsTab {
+        QLabel#settingsTitle { font-size: 24px; font-weight: 750; }
+        QLabel#settingsPageTitle { font-size: 28px; font-weight: 750; }
+        QLabel#settingsCategory {
+            color: palette(placeholder-text);
+            font-weight: 700;
+            padding: 4px 9px 1px;
+        }
+        QToolButton#settingsTab {
             background: transparent;
             border: 1px solid transparent;
             border-radius: 8px;
-            min-height: 22px;
-            padding: 5px 12px;
+            min-height: 24px;
+            padding: 4px 9px;
+            text-align: left;
         }
-        QToolButton#settingsSection { font-weight: 700; }
-        QToolButton#settingsSection:hover, QToolButton#settingsTab:hover {
-            background: palette(alternate-base);
-        }
-        QToolButton#settingsSection:checked {
-            background: palette(highlight);
-            color: palette(highlighted-text);
-        }
-        QToolButton#settingsTab:checked {
-            background: palette(alternate-base);
-            border-color: palette(highlight);
+        QToolButton#settingsTab:hover:enabled { background: palette(alternate-base); }
+        QToolButton#settingsTab:checked:enabled {
+            background: palette(button);
+            color: palette(link);
             font-weight: 700;
         }
-        QToolButton#settingsSection:focus, QToolButton#settingsTab:focus {
-            border-color: palette(highlight);
-        }
-        QScrollArea#settingsTabScroll, QWidget#settingsTabRow { background: transparent; border: none; }
-        QFrame#settingsFooter QPushButton, QFrame#settingsFooter QToolButton {
-            background: palette(button);
-            border: 1px solid palette(mid);
-            border-radius: 8px;
-            min-height: 25px;
-            padding: 5px 13px;
-        }
-        QFrame#settingsFooter QPushButton:hover, QFrame#settingsFooter QPushButton:focus {
-            border-color: palette(highlight);
-        }
-        QFrame#settingsFooter QPushButton#settingsSave, QFrame#settingsFooter QToolButton#settingsLaunch {
+        QToolButton#settingsTab:focus:enabled { border-color: palette(highlight); }
+        QToolButton#settingsLaunch:enabled {
             background: palette(highlight);
             color: palette(highlighted-text);
             font-weight: 700;
@@ -116,60 +117,55 @@ void EmbervaleSettings::buildLayout()
     )"));
 
     auto* root = new QVBoxLayout(this);
-    root->setContentsMargins(24, 18, 24, 18);
-    root->setSpacing(12);
-
-    auto* header = new QFrame(this);
-    header->setObjectName("settingsHeader");
-    auto* headerLayout = new QVBoxLayout(header);
-    headerLayout->setContentsMargins(16, 12, 16, 9);
-    headerLayout->setSpacing(10);
-    m_title = new QLabel(header);
+    root->setContentsMargins(22, 16, 22, 16);
+    root->setSpacing(14);
+    m_title = new QLabel(this);
     m_title->setTextFormat(Qt::PlainText);
     m_title->setObjectName("settingsTitle");
-    headerLayout->addWidget(m_title);
-    m_groupRow = new QHBoxLayout();
-    m_groupRow->setSpacing(5);
+    root->addWidget(m_title);
+
+    auto* body = new QHBoxLayout;
+    body->setSpacing(20);
+    root->addLayout(body, 1);
+    auto* rail = new QFrame(this);
+    rail->setObjectName("settingsRail");
+    auto* railLayout = new QVBoxLayout(rail);
+    railLayout->setContentsMargins(7, 8, 7, 8);
+    auto* navigation = new QScrollArea(rail);
+    navigation->setFrameShape(QFrame::NoFrame);
+    navigation->setWidgetResizable(true);
+    auto* links = new QWidget;
+    m_groupRow = new QVBoxLayout(links);
+    m_groupRow->setContentsMargins(0, 0, 0, 0);
+    m_groupRow->setSpacing(4);
     m_groupRow->addStretch();
-    headerLayout->addLayout(m_groupRow);
+    navigation->setWidget(links);
+    railLayout->addWidget(navigation);
+    rail->setFixedWidth(184);
+    body->addWidget(rail);
 
-    auto* tabScroll = new QScrollArea(header);
-    tabScroll->setObjectName("settingsTabScroll");
-    tabScroll->setFrameShape(QFrame::NoFrame);
-    tabScroll->setWidgetResizable(true);
-    tabScroll->setVerticalScrollBarPolicy(Qt::ScrollBarAlwaysOff);
-    tabScroll->setFixedHeight(49);
-    auto* tabs = new QWidget(tabScroll);
-    tabs->setObjectName("settingsTabRow");
-    m_tabRow = new QHBoxLayout(tabs);
-    m_tabRow->setContentsMargins(0, 0, 0, 0);
-    m_tabRow->setSpacing(5);
-    m_tabRow->setAlignment(Qt::AlignTop);
-    m_tabRow->addStretch();
-    tabScroll->setWidget(tabs);
-    headerLayout->addWidget(tabScroll);
-    root->addWidget(header);
-
+    auto* content = new QVBoxLayout;
+    content->setSpacing(12);
+    body->addLayout(content, 1);
     m_pageTitle = new QLabel(this);
     m_pageTitle->setObjectName("settingsPageTitle");
     m_pageTitle->setTextFormat(Qt::PlainText);
-    root->addWidget(m_pageTitle);
+    content->addWidget(m_pageTitle);
     m_stack = new QStackedWidget(this);
     m_stack->setMinimumSize(0, 0);
     m_stack->addWidget(new QWidget(m_stack));
-    root->addWidget(m_stack, 1);
+    content->addWidget(m_stack, 1);
 
-    auto* footer = new QFrame(this);
-    footer->setObjectName("settingsFooter");
-    m_footer = new QHBoxLayout(footer);
-    m_footer->setContentsMargins(10, 7, 10, 7);
-    m_footer->setSpacing(8);
-    root->addWidget(footer);
+    m_footer = new QHBoxLayout;
+    m_footer->setSpacing(10);
+    content->addLayout(m_footer);
+    auto* footer = this;
     if (m_mode == Mode::Global) {
         m_help = new QPushButton(footer);
         m_cancel = new QPushButton(footer);
         m_save = new QPushButton(footer);
         m_save->setObjectName("settingsSave");
+        m_save->setProperty("embervalePrimary", true);
         connect(m_help, &QPushButton::clicked, this, &EmbervaleSettings::help);
         connect(m_cancel, &QPushButton::clicked, this, &EmbervaleSettings::backRequested);
         connect(m_save, &QPushButton::clicked, this, &EmbervaleSettings::saveRequested);
@@ -301,17 +297,15 @@ void EmbervaleSettings::refreshContainer()
 
 void EmbervaleSettings::updateNavigation()
 {
-    const int selectedGroup = m_currentPage ? groupFor(m_currentPage->id()) : 0;
     QList<bool> groupVisible(m_groups.size(), false);
     for (const auto& entry : m_entries) {
         const bool visible = entry.page->shouldDisplay();
         groupVisible[entry.group] = groupVisible[entry.group] || visible;
-        entry.button->setVisible(visible && entry.group == selectedGroup);
+        entry.button->setVisible(visible);
         entry.button->setChecked(entry.page == m_currentPage);
     }
     for (int group = 0; group < m_groups.size(); ++group) {
         m_groups[group]->setVisible(groupVisible[group]);
-        m_groups[group]->setChecked(group == selectedGroup);
     }
     m_pageTitle->setText(m_currentPage ? m_currentPage->displayName() : QString());
     if (m_help) {
@@ -389,16 +383,17 @@ void EmbervaleSettings::retranslate()
     }
     const auto names = groupNames();
     for (int group = 0; group < m_groups.size(); ++group) {
-        m_groups[group]->setText(QString(names[group]).replace("&", "&&"));
+        m_groups[group]->setText(names[group]);
     }
     for (const auto& entry : m_entries) {
         entry.page->retranslate();
         entry.button->setIcon(entry.page->icon());
-        entry.button->setText(entry.page->displayName());
+        entry.button->setText(QString(entry.page->displayName()).replace("&", "&&"));
+        entry.button->setToolTip(entry.page->displayName());
     }
     if (m_help) {
         m_help->setText(tr("Help"));
-        m_cancel->setText(tr("Discard"));
+        m_cancel->setText(tr("Back"));
         m_save->setText(tr("Save changes"));
     }
     updateNavigation();

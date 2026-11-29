@@ -72,18 +72,18 @@ QToolButton:auto-raise, QPushButton:flat {
     background: transparent;
     border-color: transparent;
 }
-QPushButton:hover, QToolButton:hover {
+QPushButton:hover:enabled, QToolButton:hover:enabled {
     background: palette(midlight);
 }
-QPushButton:pressed, QPushButton:checked, QToolButton:pressed, QToolButton:checked {
+QPushButton:pressed:enabled, QPushButton:checked:enabled, QToolButton:pressed:enabled, QToolButton:checked:enabled {
     background: palette(alternate-base);
     border-color: palette(highlight);
 }
-QPushButton:focus, QToolButton:focus, QPushButton:default {
+QPushButton:focus:enabled, QToolButton:focus:enabled {
     border-color: palette(highlight);
 }
 QPushButton:disabled, QToolButton:disabled {
-    background: palette(alternate-base);
+    background: palette(window);
     border-color: palette(mid);
     color: palette(button-text);
 }
@@ -91,19 +91,19 @@ QToolButton:auto-raise:disabled, QPushButton:flat:disabled {
     background: transparent;
     border-color: transparent;
 }
-QPushButton[embervalePrimary="true"]:enabled, QToolButton#libraryPrimary:enabled {
+QPushButton[embervalePrimary="true"]:enabled, QToolButton[embervalePrimary="true"]:enabled, QToolButton#libraryPrimary:enabled {
     background: palette(highlight);
     color: palette(highlighted-text);
     border: 1px solid palette(highlight);
     font-weight: 700;
 }
-QPushButton[embervalePrimary="true"]:hover, QToolButton#libraryPrimary:hover {
+QPushButton[embervalePrimary="true"]:hover:enabled, QToolButton[embervalePrimary="true"]:hover:enabled, QToolButton#libraryPrimary:hover:enabled {
     border-color: palette(highlighted-text);
 }
-QPushButton[embervalePrimary="true"]:focus, QToolButton#libraryPrimary:focus {
+QPushButton[embervalePrimary="true"]:focus:enabled, QToolButton[embervalePrimary="true"]:focus:enabled, QToolButton#libraryPrimary:focus:enabled {
     border-color: palette(window-text);
 }
-QPushButton[embervalePrimary="true"]:pressed, QToolButton#libraryPrimary:pressed {
+QPushButton[embervalePrimary="true"]:pressed:enabled, QToolButton[embervalePrimary="true"]:pressed:enabled, QToolButton#libraryPrimary:pressed:enabled {
     background: palette(link);
     color: palette(window);
 }
@@ -120,6 +120,8 @@ QToolButton[popupMode="1"] {
     padding-right: 22px;
 }
 QToolButton::menu-button {
+    background: transparent;
+    border: none;
     subcontrol-origin: padding;
     subcontrol-position: right center;
     width: 20px;
@@ -143,7 +145,7 @@ QToolButton[libraryNav="true"][workspaceActive="true"], QToolBar#instanceToolBar
     color: palette(link);
     font-weight: 700;
 }
-QToolButton[libraryNav="true"]:focus, QToolBar#instanceToolBar QToolButton:focus {
+QToolButton[libraryNav="true"]:focus:enabled, QToolBar#instanceToolBar QToolButton:focus:enabled {
     border: 1px solid palette(highlight);
 }
 QToolButton#libraryAccounts, QToolButton#libraryPrimary, QToolButton#librarySecondary {
@@ -450,5 +452,17 @@ QToolButton#appearanceDark, QToolButton#appearanceLight {
 QToolButton#appearanceDark:checked, QToolButton#appearanceLight:checked {
     color: palette(link);
     border-color: palette(highlight);
+    font-weight: 700;
+}
+
+QWidget#LauncherPage QGroupBox {
+    background: palette(base);
+    border: 1px solid palette(mid);
+    border-radius: 12px;
+    margin-top: 10px;
+    padding: 8px;
+}
+QWidget#LauncherPage QGroupBox::title {
+    background: palette(base);
     font-weight: 700;
 }

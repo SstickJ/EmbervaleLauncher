@@ -68,10 +68,10 @@ class EmbervaleSettings final : public QWidget, public BasePageContainer {
     bool m_active = true;
     bool m_titleOverride = false;
     QList<Entry> m_entries;
-    QList<QToolButton*> m_groups;
+    QList<QLabel*> m_groups;
+    QList<QBoxLayout*> m_groupLinks;
     QStackedWidget* m_stack = nullptr;
     QBoxLayout* m_groupRow = nullptr;
-    QBoxLayout* m_tabRow = nullptr;
     QBoxLayout* m_footer = nullptr;
     QLabel* m_title = nullptr;
     QLabel* m_pageTitle = nullptr;

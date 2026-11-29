@@ -48,6 +48,8 @@ class MSALoginDialog : public QDialog {
    private:
     Ui::MSALoginDialog* ui;
     MinecraftAccountPtr m_account;
+    MinecraftAccountPtr m_browserAccount;
+    MinecraftAccountPtr m_deviceAccount;
     shared_qobject_ptr<AuthFlow> m_devicecode_task;
     shared_qobject_ptr<AuthFlow> m_authflow_task;
 

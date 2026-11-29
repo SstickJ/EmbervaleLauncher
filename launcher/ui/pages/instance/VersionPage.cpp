@@ -41,10 +41,8 @@
 #include "Application.h"
 
 #include <QAbstractItemModel>
-#include <QEvent>
-#include <QKeyEvent>
-#include <QLabel>
-#include <QListView>
+#include <QHeaderView>
+#include <QIdentityProxyModel>
 #include <QMenu>
 #include <QMessageBox>
 #include <QString>
@@ -120,21 +118,52 @@ bool VersionPage::shouldDisplay() const
 void VersionPage::retranslate()
 {
     ui->retranslateUi(this);
-}
-
-QMenu* VersionPage::createPopupMenu()
-{
-    QMenu* filteredMenu = QMainWindow::createPopupMenu();
-    filteredMenu->removeAction(ui->toolBar->toggleViewAction());
-    return filteredMenu;
+    m_componentMenu->setTitle(tr("Selected component"));
+    m_installMenu->setTitle(tr("Advanced installation"));
+    m_filesMenu->setTitle(tr("Instance files"));
+    updateSelection();
 }
 
 VersionPage::VersionPage(MinecraftInstance* inst, QWidget* parent)
-    : QMainWindow(parent), ui(new Ui::VersionPage), m_filterModel(new QSortFilterProxyModel(this)), m_inst(inst)
+    : QWidget(parent), ui(new Ui::VersionPage), m_filterModel(new QSortFilterProxyModel(this)), m_inst(inst)
 {
     ui->setupUi(this);
+    setStyleSheet(QStringLiteral(R"(
+        QFrame#versionActionBar {
+            background: palette(alternate-base);
+            border: 1px solid palette(mid);
+            border-radius: 10px;
+        }
+        QTreeView#packageView::item {
+            min-height: 22px;
+            padding: 5px 8px;
+        }
+        QPushButton#versionMoreButton {
+            padding-right: 27px;
+        }
+    )"));
 
-    ui->toolBar->insertSpacer(ui->actionReload);
+    ui->installLoaderButton->setDefaultAction(ui->actionInstall_Loader);
+    ui->changeVersionButton->setDefaultAction(ui->actionChange_version);
+
+    auto* more = new QMenu(ui->versionMoreButton);
+    ui->versionMoreButton->setMenu(more);
+    m_componentMenu = more->addMenu(tr("Selected component"));
+    m_componentMenu->addActions({ ui->actionMove_up, ui->actionMove_down });
+    m_componentMenu->addSeparator();
+    m_componentMenu->addActions({ ui->actionCustomize, ui->actionEdit, ui->actionRevert });
+    m_componentMenu->addSeparator();
+    m_componentMenu->addAction(ui->actionRemove);
+
+    m_installMenu = more->addMenu(tr("Advanced installation"));
+    m_installMenu->addActions({ ui->actionImport_Components, ui->actionAdd_Empty, ui->actionAdd_Agents });
+    m_installMenu->addSeparator();
+    m_installMenu->addActions({ ui->actionAdd_to_Minecraft_jar, ui->actionReplace_Minecraft_jar });
+
+    m_filesMenu = more->addMenu(tr("Instance files"));
+    m_filesMenu->addActions({ ui->actionMinecraftFolder, ui->actionLibrariesFolder });
+    more->addSeparator();
+    more->addActions({ ui->actionReload, ui->actionDownload_All });
 
     m_profile = m_inst->getPackProfile();
 
@@ -151,19 +180,22 @@ VersionPage::VersionPage(MinecraftInstance* inst, QWidget* parent)
 
     ui->packageView->setModel(m_filterModel);
     ui->packageView->setContextMenuPolicy(Qt::CustomContextMenu);
+    ui->packageView->header()->setSectionResizeMode(QHeaderView::ResizeToContents);
     ui->packageView->header()->setSectionResizeMode(0, QHeaderView::Stretch);
     ui->packageView->addAction(ui->actionRemove);
 
-    auto* smodel = ui->packageView->selectionModel();
-    connect(smodel, &QItemSelectionModel::currentChanged, this, &VersionPage::versionCurrent);
-    connect(smodel, &QItemSelectionModel::currentChanged, this, &VersionPage::packageCurrent);
-    connect(m_profile, &PackProfile::minecraftChanged, this, &VersionPage::updateVersionControls);
-    updateVersionControls();
-    preselect(0);
+    auto* selection = ui->packageView->selectionModel();
+    connect(selection, &QItemSelectionModel::selectionChanged, this, &VersionPage::updateSelection);
+    connect(m_filterModel, &QAbstractItemModel::modelReset, this, &VersionPage::updateSelection);
+    connect(m_profile, &PackProfile::minecraftChanged, this, &VersionPage::updateSelection);
+    connect(m_profile, &QAbstractItemModel::dataChanged, this, &VersionPage::updateSelection);
+    preselect();
     connect(ui->packageView, &QWidget::customContextMenuRequested, this, &VersionPage::showContextMenu);
     connect(ui->packageView, &QAbstractItemView::activated, this, [this](const QModelIndex& index) {
-        auto component = m_profile->getComponent(index.row());
-        component->setEnabled(!component->isEnabled());
+        auto component = m_profile->getComponent(profileRow(index));
+        if (component) {
+            component->setEnabled(!component->isEnabled());
+        }
     });
     connect(ui->filterEdit, &QLineEdit::textChanged, this, &VersionPage::onFilterTextChanged);
 }
@@ -175,19 +207,27 @@ VersionPage::~VersionPage()
 
 void VersionPage::showContextMenu(const QPoint& pos)
 {
-    auto* menu = ui->toolBar->createContextMenu(this, tr("Context menu"));
-    menu->exec(ui->packageView->mapToGlobal(pos));
-    delete menu;
+    auto* viewport = ui->packageView->viewport();
+    const auto index = ui->packageView->indexAt(pos);
+    if (!index.isValid()) {
+        return;
+    }
+
+    ui->packageView->selectionModel()->setCurrentIndex(index, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    QMenu menu(this);
+    menu.addAction(ui->actionChange_version);
+    menu.addMenu(m_componentMenu);
+    menu.exec(viewport->mapToGlobal(pos));
 }
 
-void VersionPage::packageCurrent(const QModelIndex& current, [[maybe_unused]] const QModelIndex& previous)
+void VersionPage::updateSelection()
 {
-    if (!current.isValid()) {
+    updateButtons();
+    auto patch = current();
+    if (!patch) {
         ui->frame->clear();
         return;
     }
-    int row = current.row();
-    auto patch = m_profile->getComponent(row);
     auto severity = patch->getProblemSeverity();
     switch (severity) {
         case ProblemSeverity::Warning:
@@ -216,24 +256,19 @@ void VersionPage::packageCurrent(const QModelIndex& current, [[maybe_unused]] co
     ui->frame->setDescription(problemOut);
 }
 
-void VersionPage::updateVersionControls()
+void VersionPage::updateButtons()
 {
-    updateButtons();
-}
-
-void VersionPage::updateButtons(int row)
-{
-    if (row == -1) {
-        row = currentRow();
-    }
+    const int row = currentRow();
     auto patch = m_profile->getComponent(row);
+    const bool moveable = patch && patch->isMoveable();
     ui->actionRemove->setEnabled(patch && patch->isRemovable());
-    ui->actionMove_down->setEnabled(patch && patch->isMoveable());
-    ui->actionMove_up->setEnabled(patch && patch->isMoveable());
+    ui->actionMove_down->setEnabled(moveable && row < m_profile->rowCount() - 1);
+    ui->actionMove_up->setEnabled(moveable && m_profile->rowCount() > 1);
     ui->actionChange_version->setEnabled(patch && patch->isVersionChangeable());
     ui->actionEdit->setEnabled(patch && patch->isCustom());
     ui->actionCustomize->setEnabled(patch && patch->isCustomizable());
     ui->actionRevert->setEnabled(patch && patch->isRevertible());
+    m_componentMenu->setEnabled(patch != nullptr);
 }
 
 bool VersionPage::reloadPackProfile()
@@ -247,17 +282,19 @@ bool VersionPage::reloadPackProfile()
 
 void VersionPage::on_actionReload_triggered()
 {
+    const int row = currentRow();
     reloadPackProfile();
+    preselect(row);
     m_container->refreshContainer();
 }
 
 void VersionPage::on_actionRemove_triggered()
 {
-    if (!ui->packageView->currentIndex().isValid()) {
+    const int index = currentRow();
+    auto component = m_profile->getComponent(index);
+    if (!component) {
         return;
     }
-    int index = ui->packageView->currentIndex().row();
-    auto component = m_profile->getComponent(index);
     if (component->isCustom()) {
         auto response = CustomMessageBox::selectable(this, tr("Confirm Removal"),
                                                      tr("You are about to remove \"%1\".\n"
@@ -275,8 +312,8 @@ void VersionPage::on_actionRemove_triggered()
     if (!m_profile->remove(index)) {
         QMessageBox::critical(this, tr("Error"), tr("Couldn't remove file"));
     }
-    updateButtons();
     reloadPackProfile();
+    preselect(index);
     m_container->refreshContainer();
 }
 
@@ -460,24 +497,20 @@ void VersionPage::on_actionMinecraftFolder_triggered()
     DesktopServices::openPath(m_inst->gameRoot(), true);
 }
 
-void VersionPage::versionCurrent(const QModelIndex& current, [[maybe_unused]] const QModelIndex& previous)
-{
-    currentIdx = current.row();
-    updateButtons(currentIdx);
-}
-
 void VersionPage::preselect(int row)
 {
-    row = std::max(row, 0);
-    if (row >= m_profile->rowCount(QModelIndex())) {
-        row = m_profile->rowCount(QModelIndex()) - 1;
-    }
-    if (row < 0) {
+    if (m_filterModel->rowCount() == 0) {
+        updateSelection();
         return;
     }
-    auto modelIndex = m_profile->index(row);
-    ui->packageView->selectionModel()->select(modelIndex, QItemSelectionModel::SelectCurrent | QItemSelectionModel::Rows);
-    updateButtons(row);
+    row = std::clamp(row, 0, m_profile->rowCount() - 1);
+    const auto* icons = static_cast<const IconProxy*>(m_filterModel->sourceModel());
+    auto visibleIndex = m_filterModel->mapFromSource(icons->mapFromSource(m_profile->index(row, 0)));
+    if (!visibleIndex.isValid()) {
+        visibleIndex = m_filterModel->index(0, 0);
+    }
+    ui->packageView->selectionModel()->setCurrentIndex(visibleIndex, QItemSelectionModel::ClearAndSelect | QItemSelectionModel::Rows);
+    updateSelection();
 }
 
 void VersionPage::onGameUpdateError(const QString& error)
@@ -494,12 +527,15 @@ ComponentPtr VersionPage::current()
     return m_profile->getComponent(row);
 }
 
-int VersionPage::currentRow()
+int VersionPage::profileRow(const QModelIndex& index) const
 {
-    if (ui->packageView->selectionModel()->selectedRows().isEmpty()) {
-        return -1;
-    }
-    return ui->packageView->selectionModel()->selectedRows().first().row();
+    const auto* icons = static_cast<const IconProxy*>(m_filterModel->sourceModel());
+    return icons->mapToSource(m_filterModel->mapToSource(index)).row();
+}
+
+int VersionPage::currentRow() const
+{
+    return profileRow(ui->packageView->selectionModel()->selectedRows().value(0));
 }
 
 void VersionPage::on_actionCustomize_triggered()
@@ -516,8 +552,7 @@ void VersionPage::on_actionCustomize_triggered()
     if (!m_profile->customize(version)) {
         // TODO: some error box here
     }
-    updateButtons();
-    preselect(currentIdx);
+    preselect(version);
 }
 
 void VersionPage::on_actionEdit_triggered()
@@ -557,14 +592,16 @@ void VersionPage::on_actionRevert_triggered()
     if (!m_profile->revertToBase(version)) {
         // TODO: some error box here
     }
-    updateButtons();
-    preselect(currentIdx);
+    preselect(version);
     m_container->refreshContainer();
 }
 
 void VersionPage::onFilterTextChanged(const QString& newContents)
 {
     m_filterModel->setFilterFixedString(newContents);
+    if (currentRow() < 0) {
+        preselect();
+    }
 }
 
 #include "VersionPage.moc"

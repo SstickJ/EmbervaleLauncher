@@ -47,7 +47,9 @@ namespace Ui {
 class AccountListPage;
 }
 
-class AuthenticateTask;
+class QLabel;
+class QPushButton;
+class QToolButton;
 
 class AccountListPage : public QMainWindow, public BasePage {
     Q_OBJECT
@@ -89,7 +91,11 @@ class AccountListPage : public QMainWindow, public BasePage {
 
    private:
     void changeEvent(QEvent* event) override;
-    QMenu* createPopupMenu() override;
+    void updateSignInState();
+    QMenu* m_accountActions;
+    QLabel* m_signInStatus;
+    QPushButton* m_addMicrosoft;
+    QToolButton* m_moreActions;
     AccountList* m_accounts;
     Ui::AccountListPage* ui;
 };

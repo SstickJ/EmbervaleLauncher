@@ -130,15 +130,20 @@ void FlamePage::triggerSearch()
 void FlamePage::onSelectionChanged(QModelIndex curr, [[maybe_unused]] QModelIndex prev)
 {
     m_ui->versionSelectionBox->clear();
+    m_ui->packDescription->clear();
+    m_current.reset();
 
+    if (isOpened) {
+        m_dialog->setSuggestedPack();
+    }
     if (!curr.isValid()) {
-        if (isOpened) {
-            m_dialog->setSuggestedPack();
-        }
         return;
     }
 
     m_current = m_listModel->data(curr, Qt::UserRole).value<ModPlatform::IndexedPack::Ptr>();
+    if (!m_current) {
+        return;
+    }
 
     if (!m_current->versionsLoaded || m_filterWidget->changed()) {
         qDebug() << "Loading flame modpack versions";
@@ -148,7 +153,7 @@ void FlamePage::onSelectionChanged(QModelIndex curr, [[maybe_unused]] QModelInde
         auto addonId = m_current->addonId;
         // Use default if no callbacks are set
         callbacks.onSucceed = [this, curr, addonId](auto& doc) {
-            if (addonId != m_current->addonId) {
+            if (!m_current || addonId != m_current->addonId) {
                 return;  // wrong request
             }
 
@@ -208,7 +213,7 @@ void FlamePage::onSelectionChanged(QModelIndex curr, [[maybe_unused]] QModelInde
         auto [job, response] = FlameAPI::get().getProjectTask(addonId.toString(), true);
 
         QObject::connect(job.get(), &NetJob::succeeded, job.get(), [this, addonId, response] {
-            if (addonId != m_current->addonId) {
+            if (!m_current || addonId != m_current->addonId) {
                 return;  // wrong request
             }
 

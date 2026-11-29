@@ -43,6 +43,7 @@
 #include "DesktopServices.h"
 #include "minecraft/auth/AuthFlow.h"
 
+#include <QMessageBox>
 #include <QApplication>
 #include <QClipboard>
 #include <QColor>
@@ -96,19 +97,26 @@ MSALoginDialog::MSALoginDialog(QWidget* parent) : QDialog(parent), ui(new Ui::MS
 int MSALoginDialog::exec()
 {
     // Setup the login task and start it
-    m_account = MinecraftAccount::createBlankMSA();
-    m_authflow_task.reset(new AuthFlow(m_account->accountData(), AuthFlow::Action::Login));
+    m_browserAccount = MinecraftAccount::createBlankMSA();
+    m_authflow_task.reset(new AuthFlow(m_browserAccount->accountData(), AuthFlow::Action::Login));
     connect(m_authflow_task.get(), &Task::failed, this, &MSALoginDialog::onAuthFlowTaskFailed);
-    connect(m_authflow_task.get(), &Task::succeeded, this, &QDialog::accept);
+    connect(m_authflow_task.get(), &Task::succeeded, this, [this] {
+        m_account = m_browserAccount;
+        accept();
+    });
     connect(m_authflow_task.get(), &Task::aborted, this, &MSALoginDialog::reject);
     connect(m_authflow_task.get(), &Task::status, this, &MSALoginDialog::onAuthFlowStatus);
     connect(m_authflow_task.get(), &AuthFlow::authorizeWithBrowser, this, &MSALoginDialog::authorizeWithBrowser);
     connect(m_authflow_task.get(), &AuthFlow::authorizeWithBrowserWithExtra, this, &MSALoginDialog::authorizeWithBrowserWithExtra);
     connect(ui->buttonBox->button(QDialogButtonBox::Cancel), &QPushButton::clicked, m_authflow_task.get(), &Task::abort);
 
-    m_devicecode_task.reset(new AuthFlow(m_account->accountData(), AuthFlow::Action::DeviceCode));
+    m_deviceAccount = MinecraftAccount::createBlankMSA();
+    m_devicecode_task.reset(new AuthFlow(m_deviceAccount->accountData(), AuthFlow::Action::DeviceCode));
     connect(m_devicecode_task.get(), &Task::failed, this, &MSALoginDialog::onDeviceCodeTaskFailed);
-    connect(m_devicecode_task.get(), &Task::succeeded, this, &QDialog::accept);
+    connect(m_devicecode_task.get(), &Task::succeeded, this, [this] {
+        m_account = m_deviceAccount;
+        accept();
+    });
     connect(m_devicecode_task.get(), &Task::aborted, this, &MSALoginDialog::reject);
     connect(m_devicecode_task.get(), &Task::status, this, &MSALoginDialog::onDeviceFlowStatus);
     connect(m_devicecode_task.get(), &AuthFlow::authorizeWithBrowser, this, &MSALoginDialog::authorizeWithBrowser);
@@ -246,6 +254,11 @@ void MSALoginDialog::onAuthFlowStatus(QString status)
 // Public interface
 MinecraftAccountPtr MSALoginDialog::newAccount(QWidget* parent)
 {
+    if (!APPLICATION->capabilities().testFlag(Application::SupportsMSA)) {
+        QMessageBox::information(parent, tr("Microsoft sign-in needs setup"),
+                                 tr("Enter an Embervale application ID approved for Minecraft under Settings → Services, then try again."));
+        return nullptr;
+    }
     MSALoginDialog dlg(parent);
     if (dlg.exec() == QDialog::Accepted) {
         return dlg.m_account;

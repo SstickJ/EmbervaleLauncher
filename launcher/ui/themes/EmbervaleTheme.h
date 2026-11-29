@@ -54,7 +54,8 @@ class EmbervaleTheme final : public FusionTheme {
         set(QPalette::ToolTipBase, "#322838", "#fff6ed");
         set(QPalette::ToolTipText, "#f5eff7", "#30232e");
 
-        const QColor disabledText(m_light ? "#796873" : "#9d8ca6");
+        const QColor disabledText(m_light ? "#827379" : "#8a7e90");
+        palette.setColor(QPalette::Disabled, QPalette::Mid, QColor(m_light ? "#ded4ce" : "#322a36"));
         for (const auto role : { QPalette::Text, QPalette::WindowText, QPalette::ButtonText, QPalette::PlaceholderText }) {
             palette.setColor(QPalette::Disabled, role, disabledText);
         }

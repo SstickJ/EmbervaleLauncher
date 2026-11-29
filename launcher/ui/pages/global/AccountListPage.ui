@@ -11,7 +11,7 @@
    </rect>
   </property>
   <widget class="QWidget" name="centralwidget">
-   <layout class="QHBoxLayout" name="horizontalLayout">
+   <layout class="QVBoxLayout" name="accountsLayout">
     <property name="leftMargin">
      <number>0</number>
     </property>
@@ -44,24 +44,6 @@
      </widget>
     </item>
    </layout>
-  </widget>
-  <widget class="WideBar" name="toolBar">
-   <attribute name="toolBarArea">
-    <enum>RightToolBarArea</enum>
-   </attribute>
-   <attribute name="toolBarBreak">
-    <bool>false</bool>
-   </attribute>
-   <addaction name="actionAddMicrosoft"/>
-   <addaction name="actionAddOffline"/>
-   <addaction name="actionRefresh"/>
-   <addaction name="actionRemove"/>
-   <addaction name="actionSetDefault"/>
-   <addaction name="actionNoDefault"/>
-   <addaction name="actionMoveUp"/>
-   <addaction name="actionMoveDown"/>
-   <addaction name="separator"/>
-   <addaction name="actionManageSkins"/>
   </widget>
   <action name="actionSetDefault">
    <property name="text">
@@ -123,11 +105,6 @@
    <class>VersionListView</class>
    <extends>QTreeView</extends>
    <header>ui/widgets/VersionListView.h</header>
-  </customwidget>
-  <customwidget>
-   <class>WideBar</class>
-   <extends>QToolBar</extends>
-   <header>ui/widgets/WideBar.h</header>
   </customwidget>
  </customwidgets>
  <resources/>

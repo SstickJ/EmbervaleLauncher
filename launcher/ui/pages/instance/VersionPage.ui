@@ -1,123 +1,86 @@
 <?xml version="1.0" encoding="UTF-8"?>
 <ui version="4.0">
  <class>VersionPage</class>
- <widget class="QMainWindow" name="VersionPage">
-  <property name="geometry">
-   <rect>
-    <x>0</x>
-    <y>0</y>
-    <width>961</width>
-    <height>1091</height>
-   </rect>
-  </property>
-  <widget class="QWidget" name="centralwidget">
-   <layout class="QHBoxLayout" name="horizontalLayout">
-    <property name="leftMargin">
-     <number>0</number>
-    </property>
-    <property name="topMargin">
-     <number>0</number>
-    </property>
-    <property name="rightMargin">
-     <number>0</number>
-    </property>
-    <property name="bottomMargin">
-     <number>0</number>
-    </property>
-    <item>
-     <layout class="QVBoxLayout" name="verticalLayout">
+ <widget class="QWidget" name="VersionPage">
+  <layout class="QVBoxLayout" name="verticalLayout" stretch="0,1,0">
+   <property name="spacing"><number>12</number></property>
+   <property name="leftMargin"><number>0</number></property>
+   <property name="topMargin"><number>0</number></property>
+   <property name="rightMargin"><number>0</number></property>
+   <property name="bottomMargin"><number>0</number></property>
+   <item>
+    <widget class="QFrame" name="versionActionBar">
+     <layout class="QVBoxLayout" name="actionLayout">
+      <property name="spacing"><number>10</number></property>
+      <property name="leftMargin"><number>12</number></property>
+      <property name="topMargin"><number>12</number></property>
+      <property name="rightMargin"><number>12</number></property>
+      <property name="bottomMargin"><number>12</number></property>
       <item>
-       <widget class="QTreeView" name="packageView">
-        <property name="horizontalScrollBarPolicy">
-         <enum>Qt::ScrollBarPolicy::ScrollBarAlwaysOff</enum>
-        </property>
-        <property name="alternatingRowColors">
-         <bool>true</bool>
-        </property>
-        <property name="verticalScrollMode">
-         <enum>QAbstractItemView::ScrollMode::ScrollPerPixel</enum>
-        </property>
-        <property name="rootIsDecorated">
-         <bool>false</bool>
-        </property>
-        <property name="sortingEnabled">
-         <bool>false</bool>
-        </property>
-        <property name="headerHidden">
-         <bool>false</bool>
-        </property>
-        <attribute name="headerVisible">
-         <bool>true</bool>
-        </attribute>
-        <attribute name="headerStretchLastSection">
-         <bool>false</bool>
-        </attribute>
-       </widget>
+       <layout class="QHBoxLayout" name="actionsRow">
+        <property name="spacing"><number>10</number></property>
+        <item>
+         <widget class="QToolButton" name="installLoaderButton">
+          <property name="focusPolicy"><enum>Qt::FocusPolicy::StrongFocus</enum></property>
+          <property name="toolButtonStyle"><enum>Qt::ToolButtonStyle::ToolButtonTextOnly</enum></property>
+          <property name="embervalePrimary" stdset="0"><bool>true</bool></property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QToolButton" name="changeVersionButton">
+          <property name="focusPolicy"><enum>Qt::FocusPolicy::StrongFocus</enum></property>
+          <property name="toolButtonStyle"><enum>Qt::ToolButtonStyle::ToolButtonTextOnly</enum></property>
+         </widget>
+        </item>
+        <item>
+         <spacer name="actionsSpacer">
+          <property name="orientation"><enum>Qt::Orientation::Horizontal</enum></property>
+          <property name="sizeHint" stdset="0"><size><width>0</width><height>0</height></size></property>
+         </spacer>
+        </item>
+        <item>
+         <widget class="QPushButton" name="versionMoreButton">
+          <property name="text"><string>More actions</string></property>
+         </widget>
+        </item>
+       </layout>
       </item>
       <item>
        <widget class="QLineEdit" name="filterEdit">
-        <property name="placeholderText">
-         <string>Search</string>
-        </property>
-       </widget>
-      </item>
-      <item>
-       <widget class="InfoFrame" name="frame">
-        <property name="sizePolicy">
-         <sizepolicy hsizetype="Preferred" vsizetype="Minimum">
-          <horstretch>0</horstretch>
-          <verstretch>0</verstretch>
-         </sizepolicy>
-        </property>
+        <property name="placeholderText"><string>Find a component</string></property>
+        <property name="accessibleName"><string>Find a component</string></property>
+        <property name="clearButtonEnabled"><bool>true</bool></property>
        </widget>
       </item>
      </layout>
-    </item>
-   </layout>
-  </widget>
-  <widget class="WideBar" name="toolBar">
-   <property name="windowTitle">
-    <string>Actions</string>
-   </property>
-   <property name="allowedAreas">
-    <set>Qt::ToolBarArea::LeftToolBarArea|Qt::ToolBarArea::RightToolBarArea</set>
-   </property>
-   <property name="toolButtonStyle">
-    <enum>Qt::ToolButtonStyle::ToolButtonTextOnly</enum>
-   </property>
-   <property name="floatable">
-    <bool>false</bool>
-   </property>
-   <attribute name="toolBarArea">
-    <enum>RightToolBarArea</enum>
-   </attribute>
-   <attribute name="toolBarBreak">
-    <bool>false</bool>
-   </attribute>
-   <addaction name="actionChange_version"/>
-   <addaction name="actionMove_up"/>
-   <addaction name="actionMove_down"/>
-   <addaction name="actionRemove"/>
-   <addaction name="separator"/>
-   <addaction name="actionCustomize"/>
-   <addaction name="actionEdit"/>
-   <addaction name="actionRevert"/>
-   <addaction name="separator"/>
-   <addaction name="actionInstall_Loader"/>
-   <addaction name="actionAdd_to_Minecraft_jar"/>
-   <addaction name="actionReplace_Minecraft_jar"/>
-   <addaction name="actionAdd_Agents"/>
-   <addaction name="actionAdd_Empty"/>
-   <addaction name="actionImport_Components"/>
-   <addaction name="separator"/>
-   <addaction name="actionMinecraftFolder"/>
-   <addaction name="actionLibrariesFolder"/>
-   <addaction name="actionReload"/>
-   <addaction name="actionDownload_All"/>
-  </widget>
+    </widget>
+   </item>
+   <item>
+    <widget class="QTreeView" name="packageView">
+     <property name="accessibleName"><string>Instance components</string></property>
+     <property name="horizontalScrollBarPolicy"><enum>Qt::ScrollBarPolicy::ScrollBarAsNeeded</enum></property>
+     <property name="alternatingRowColors"><bool>true</bool></property>
+     <property name="verticalScrollMode"><enum>QAbstractItemView::ScrollMode::ScrollPerPixel</enum></property>
+     <property name="selectionBehavior"><enum>QAbstractItemView::SelectionBehavior::SelectRows</enum></property>
+     <property name="rootIsDecorated"><bool>false</bool></property>
+     <property name="sortingEnabled"><bool>false</bool></property>
+     <attribute name="headerStretchLastSection"><bool>false</bool></attribute>
+    </widget>
+   </item>
+   <item>
+    <widget class="InfoFrame" name="frame">
+     <property name="sizePolicy">
+      <sizepolicy hsizetype="Preferred" vsizetype="Minimum">
+       <horstretch>0</horstretch>
+       <verstretch>0</verstretch>
+      </sizepolicy>
+     </property>
+    </widget>
+   </item>
+  </layout>
   <action name="actionChange_version">
    <property name="text">
-    <string>Change Version</string>
+    <string>Change version</string>
    </property>
    <property name="toolTip">
     <string>Change version of the selected component.</string>
@@ -125,7 +88,7 @@
   </action>
   <action name="actionMove_up">
    <property name="text">
-    <string>Move Up</string>
+    <string>Move up</string>
    </property>
    <property name="toolTip">
     <string>Make the selected component apply sooner.</string>
@@ -133,7 +96,7 @@
   </action>
   <action name="actionMove_down">
    <property name="text">
-    <string>Move Down</string>
+    <string>Move down</string>
    </property>
    <property name="toolTip">
     <string>Make the selected component apply later.</string>
@@ -179,7 +142,7 @@
   </action>
   <action name="actionInstall_Loader">
    <property name="text">
-    <string>Install Loader</string>
+    <string>Install loader</string>
    </property>
    <property name="toolTip">
     <string>Install a mod loader.</string>
@@ -200,7 +163,7 @@
   </action>
   <action name="actionAdd_Agents">
    <property name="text">
-    <string>Add Agents</string>
+    <string>Add Java agents</string>
    </property>
    <property name="toolTip">
     <string>Add Java agents.</string>
@@ -208,7 +171,7 @@
   </action>
   <action name="actionAdd_Empty">
    <property name="text">
-    <string>Add Empty</string>
+    <string>Create empty component</string>
    </property>
    <property name="toolTip">
     <string>Add an empty custom component.</string>
@@ -216,7 +179,7 @@
   </action>
   <action name="actionReload">
    <property name="text">
-    <string>Reload</string>
+    <string>Reload components</string>
    </property>
    <property name="toolTip">
     <string>Reload all components.</string>
@@ -224,7 +187,7 @@
   </action>
   <action name="actionDownload_All">
    <property name="text">
-    <string>Download all</string>
+    <string>Download game files</string>
    </property>
    <property name="toolTip">
     <string>Download the files needed to launch the instance now.</string>
@@ -240,7 +203,7 @@
   </action>
   <action name="actionLibrariesFolder">
    <property name="text">
-    <string>Open libraries</string>
+    <string>Open libraries folder</string>
    </property>
    <property name="toolTip">
     <string>Open the instance's local libraries folder.</string>
@@ -248,7 +211,7 @@
   </action>
   <action name="actionImport_Components">
    <property name="text">
-    <string>Import Components</string>
+    <string>Import components</string>
    </property>
    <property name="toolTip">
     <string>Import existing component JSON files.</string>
@@ -261,11 +224,6 @@
    <extends>QFrame</extends>
    <header>ui/widgets/InfoFrame.h</header>
    <container>1</container>
-  </customwidget>
-  <customwidget>
-   <class>WideBar</class>
-   <extends>QToolBar</extends>
-   <header>ui/widgets/WideBar.h</header>
   </customwidget>
  </customwidgets>
  <resources/>

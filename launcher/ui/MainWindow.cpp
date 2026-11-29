@@ -709,6 +709,12 @@ bool MainWindow::showWorkspace(QWidget* workspace, QToolButton* navigation)
         return false;
     }
 
+    if (workspace != previous) {
+        if (auto* instanceWindow = qobject_cast<InstanceWindow*>(previous); instanceWindow && !instanceWindow->saveAll()) {
+            return false;
+        }
+    }
+
     if (previous == m_libraryPage && workspace != previous) {
         m_libraryToolBarVisible = !ui->instanceToolBar->isHidden();
     }
@@ -1802,6 +1808,7 @@ void MainWindow::globalSettingsClosed()
     updateMainToolBar();
     updateLaunchButton();
     updateThemeMenu();
+    repopulateAccountsMenu();
     updateStatusCenter();
     updateCatState();
     update();

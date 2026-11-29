@@ -55,7 +55,7 @@ QRect interactionBounds(QWidget* widget, const QPoint* position = nullptr)
 {
     if (auto* tabs = qobject_cast<QTabBar*>(widget)) {
         const int index = position ? tabs->tabAt(*position) : tabs->currentIndex();
-        return index >= 0 && tabs->isTabEnabled(index) ? tabs->tabRect(index) : QRect();
+        return index >= 0 && tabs->isTabEnabled(index) ? tabs->tabRect(index).adjusted(0, 0, -4, -3) : QRect();
     }
     if (auto* menu = qobject_cast<QMenu*>(widget)) {
         auto* action = position ? menu->actionAt(*position) : menu->activeAction();
@@ -101,27 +101,14 @@ class EmbervaleControlHighlight final : public QWidget {
         bind(m_hover, m_hoverMotion);
         bind(m_focus, m_focusMotion);
         bind(m_press, m_pressMotion);
-        m_boundsMotion.setDuration(130);
-        m_boundsMotion.setEasingCurve(QEasingCurve::OutCubic);
-        connect(&m_boundsMotion, &QVariantAnimation::valueChanged, this, [this](const QVariant& value) {
-            m_visibleHoverBounds = value.toRectF();
-            update();
-        });
     }
 
     void hover(const QRect& bounds)
     {
         if (bounds.isValid() && acceptsLargeAreaFeedback(bounds) && isEnabled()) {
             if (bounds != m_hoverBounds) {
-                m_boundsMotion.stop();
                 m_hoverBounds = bounds;
-                if (m_visibleHoverBounds.isValid() && m_hover > 0.15 && m_visibleHoverBounds.intersects(QRectF(rect()))) {
-                    m_boundsMotion.setStartValue(m_visibleHoverBounds);
-                    m_boundsMotion.setEndValue(QRectF(bounds));
-                    m_boundsMotion.start();
-                } else {
-                    m_visibleHoverBounds = bounds;
-                }
+                update();
             }
             animate(m_hoverMotion, m_hover, 1, 150);
         } else {
@@ -157,10 +144,8 @@ class EmbervaleControlHighlight final : public QWidget {
         m_hoverMotion.stop();
         m_focusMotion.stop();
         m_pressMotion.stop();
-        m_boundsMotion.stop();
         m_hover = m_focus = m_press = 0;
         m_hoverBounds = {};
-        m_visibleHoverBounds = {};
         hide();
     }
 
@@ -176,7 +161,7 @@ class EmbervaleControlHighlight final : public QWidget {
             color.setAlphaF(0.105 * m_hover);
             painter.setBrush(color);
             painter.setPen(Qt::NoPen);
-            painter.drawRoundedRect(m_visibleHoverBounds.adjusted(1.0, 1.0, -1.0, -1.0), 6, 6);
+            painter.drawRoundedRect(QRectF(m_hoverBounds).adjusted(2, 2, -2, -2), 6, 6);
         }
         if (m_press > 0) {
             QPainterPath clip;
@@ -192,10 +177,10 @@ class EmbervaleControlHighlight final : public QWidget {
         }
         if (m_focus > 0) {
             auto color = accent;
-            color.setAlphaF(0.48 * m_focus);
-            painter.setBrush(Qt::NoBrush);
-            painter.setPen(QPen(color, 1.3));
-            painter.drawRoundedRect(m_focusBounds.adjusted(1.6, 1.6, -1.6, -1.6), 6, 6);
+            color.setAlphaF(0.08 * m_focus);
+            painter.setBrush(color);
+            painter.setPen(Qt::NoPen);
+            painter.drawRoundedRect(QRectF(m_focusBounds).adjusted(2, 2, -2, -2), 6, 6);
         }
     }
 
@@ -234,12 +219,10 @@ class EmbervaleControlHighlight final : public QWidget {
     QVariantAnimation m_hoverMotion;
     QVariantAnimation m_focusMotion;
     QVariantAnimation m_pressMotion;
-    QVariantAnimation m_boundsMotion;
     qreal m_hover = 0;
     qreal m_focus = 0;
     qreal m_press = 0;
     QRect m_hoverBounds;
-    QRectF m_visibleHoverBounds;
     QRectF m_pressBounds;
     QRectF m_focusBounds;
     QPoint m_origin;

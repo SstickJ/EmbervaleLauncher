@@ -263,7 +263,10 @@ elseif(WIN32)
 endif()
 
 # Online service credentials are supplied by the build maintainer.
-set(Launcher_MSA_CLIENT_ID "" CACHE STRING "Client ID you can get from Microsoft Identity Platform when you register an application")
+set(Launcher_MSA_CLIENT_ID "" CACHE STRING "Microsoft application ID approved for Embervale Minecraft sign-in")
+if(Launcher_MSA_CLIENT_ID STREQUAL "" AND DEFINED ENV{EMBERVALE_MSA_CLIENT_ID})
+    string(STRIP "$ENV{EMBERVALE_MSA_CLIENT_ID}" Launcher_MSA_CLIENT_ID)
+endif()
 
 # Use an Embervale key approved by CurseForge for distribution in a desktop build.
 # The environment variable keeps the credential out of a local CMake cache or configure command.

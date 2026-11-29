@@ -103,6 +103,7 @@
 #include <QStyleFactory>
 #include <QStyleHints>
 #include <QTranslator>
+#include <QUuid>
 #include <QWindow>
 #include <utility>
 
@@ -1900,12 +1901,9 @@ QString Application::getJarPath(const QString& jarFile)
 
 QString Application::getMSAClientID()
 {
-    QString clientIDOverride = m_settings->get("MSAClientIDOverride").toString();
-    if (!clientIDOverride.isEmpty()) {
-        return clientIDOverride;
-    }
-
-    return BuildConfig.MSA_CLIENT_ID;
+    const auto clientIDOverride = QUuid::fromString(m_settings->get("MSAClientIDOverride").toString().trimmed());
+    const auto clientID = clientIDOverride.isNull() ? QUuid::fromString(BuildConfig.MSA_CLIENT_ID.trimmed()) : clientIDOverride;
+    return clientID.isNull() ? QString() : clientID.toString(QUuid::WithoutBraces);
 }
 
 QString Application::getFlameAPIKey()

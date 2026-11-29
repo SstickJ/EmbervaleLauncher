@@ -35,6 +35,7 @@
 
 #include "MSAStep.h"
 
+#include <QUuid>
 #include <QAbstractOAuth2>
 #include <QNetworkRequest>
 #include <QNetworkReply>
@@ -185,7 +186,7 @@ QString MSAStep::describe()
 void MSAStep::perform()
 {
     if (m_silent) {
-        if (m_data->msaClientID != m_clientId) {
+        if (m_clientId.isEmpty() || QUuid::fromString(m_data->msaClientID) != QUuid::fromString(m_clientId)) {
             emit finished(AccountTaskState::STATE_DISABLED,
                           tr("Microsoft user authentication failed - client identification has changed."));
             return;

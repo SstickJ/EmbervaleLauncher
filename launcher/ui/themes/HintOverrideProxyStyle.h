@@ -27,6 +27,8 @@ class HintOverrideProxyStyle : public QProxyStyle {
    public:
     explicit HintOverrideProxyStyle(QStyle* style);
 
+    int pixelMetric(PixelMetric metric, const QStyleOption* option, const QWidget* widget) const override;
+
     int styleHint(QStyle::StyleHint hint,
                   const QStyleOption* option = nullptr,
                   const QWidget* widget = nullptr,

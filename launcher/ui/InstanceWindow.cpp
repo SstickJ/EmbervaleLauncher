@@ -82,55 +82,48 @@ InstanceWindow::InstanceWindow(MinecraftInstance* instance, QWidget* parent, boo
 
     // Add custom buttons to the page container layout.
     {
-        auto horizontalLayout = new QHBoxLayout();
-        horizontalLayout->setObjectName(QStringLiteral("horizontalLayout"));
+        auto* actions = new QHBoxLayout;
+        actions->setSpacing(12);
 
-        auto btnHelp = new QPushButton(this);
-        btnHelp->setText(tr("Help"));
-        horizontalLayout->addWidget(btnHelp);
-        connect(btnHelp, &QPushButton::clicked, m_container, &EmbervaleSettings::help);
-
-        auto spacer = new QSpacerItem(40, 20, QSizePolicy::Expanding, QSizePolicy::Minimum);
-        horizontalLayout->addSpacerItem(spacer);
-
-        m_launchButton = new QToolButton(this);
-        m_launchButton->setObjectName("settingsLaunch");
-        m_launchButton->setText(tr("&Launch"));
-        m_launchButton->setToolTip(tr("Launch the instance"));
-        m_launchButton->setPopupMode(QToolButton::MenuButtonPopup);
-        m_launchButton->setMinimumWidth(80);  // HACK!!
-        horizontalLayout->addWidget(m_launchButton);
-        connect(m_launchButton, &QPushButton::clicked, this, [this] { APPLICATION->launch(m_instance); });
-
-        m_restartButton = new QPushButton(this);
-        m_restartButton->setText(tr("&Restart"));
-        m_restartButton->setToolTip(tr("Restart the running instance"));
-        horizontalLayout->addWidget(m_restartButton);
-        connect(m_restartButton, &QPushButton::clicked, this, &InstanceWindow::restartInstance);
-
-        m_restartButton->hide();
-
-        m_killButton = new QPushButton(this);
-        m_killButton->setText(tr("&Kill"));
-        m_killButton->setToolTip(tr("Kill the running instance"));
-        m_killButton->setShortcut(QKeySequence(tr("Ctrl+K")));
-        horizontalLayout->addWidget(m_killButton);
-        connect(m_killButton, &QPushButton::clicked, this, [this] { APPLICATION->kill(m_instance); });
-
-        updateButtons();
-
-        m_closeButton = new QPushButton(this);
-        m_closeButton->setText(embedded ? tr("Back to library") : tr("Close"));
-        horizontalLayout->addWidget(m_closeButton);
+        m_closeButton = new QPushButton(embedded ? tr("Back to library") : tr("Close"), this);
+        actions->addWidget(m_closeButton);
         connect(m_closeButton, &QPushButton::clicked, this, [this] {
             if (!m_embedded) {
                 close();
-            } else if (m_container->saveAll()) {
+            } else {
                 emit backRequested();
             }
         });
 
-        m_container->addButtons(horizontalLayout);
+        auto* help = new QPushButton(tr("Help"), this);
+        actions->addWidget(help);
+        connect(help, &QPushButton::clicked, m_container, &EmbervaleSettings::help);
+        actions->addStretch();
+
+        m_killButton = new QPushButton(tr("Stop game"), this);
+        m_killButton->setToolTip(tr("Stop the running game process immediately"));
+        m_killButton->setShortcut(QKeySequence(tr("Ctrl+K")));
+        actions->addWidget(m_killButton);
+        connect(m_killButton, &QPushButton::clicked, this, [this] { APPLICATION->kill(m_instance); });
+
+        m_restartButton = new QPushButton(tr("&Restart"), this);
+        m_restartButton->setToolTip(tr("Restart the running instance"));
+        actions->addWidget(m_restartButton);
+        connect(m_restartButton, &QPushButton::clicked, this, &InstanceWindow::restartInstance);
+
+        m_launchButton = new QToolButton(this);
+        m_launchButton->setObjectName("settingsLaunch");
+        m_launchButton->setProperty("embervalePrimary", true);
+        m_launchButton->setText(tr("&Launch"));
+        m_launchButton->setToolTip(tr("Launch the instance"));
+        m_launchButton->setPopupMode(QToolButton::MenuButtonPopup);
+        m_launchButton->setFocusPolicy(Qt::StrongFocus);
+        actions->addWidget(m_launchButton);
+        connect(m_launchButton, &QToolButton::clicked, this, [this] { APPLICATION->launch(m_instance); });
+
+        updateButtons();
+
+        m_container->addButtons(actions);
 
         connect(m_instance, &BaseInstance::profilerChanged, this, &InstanceWindow::updateButtons);
         connect(APPLICATION, &Application::globalSettingsApplied, this, &InstanceWindow::updateButtons);
@@ -182,6 +175,7 @@ void InstanceWindow::updateButtons()
     m_container->setTitle(m_instance->name());
     m_launchButton->setVisible(!running);
     m_restartButton->setVisible(running);
+    m_killButton->setVisible(running);
 
     m_launchButton->setEnabled(m_instance->canLaunch());
     m_restartButton->setEnabled(running && !m_restartQueued);
@@ -238,6 +232,7 @@ void InstanceWindow::closeEvent(QCloseEvent* event)
         APPLICATION->settings()->set("ConsoleWindowState", QString::fromUtf8(saveState().toBase64()));
         APPLICATION->settings()->set("ConsoleWindowGeometry", QString::fromUtf8(saveGeometry().toBase64()));
     }
+    m_doNotSave = true;
     emit isClosing();
     event->accept();
 }
@@ -260,7 +255,7 @@ void InstanceWindow::hideEvent(QHideEvent* event)
 
 bool InstanceWindow::saveAll()
 {
-    return m_container->saveAll();
+    return m_doNotSave || m_container->saveAll();
 }
 
 QString InstanceWindow::instanceId()

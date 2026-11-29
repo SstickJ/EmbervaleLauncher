@@ -119,11 +119,13 @@ void ModrinthPage::openedImpl()
 void ModrinthPage::onSelectionChanged(QModelIndex curr, [[maybe_unused]] QModelIndex prev)
 {
     m_ui->versionSelectionBox->clear();
+    m_ui->packDescription->clear();
+    m_current.reset();
 
+    if (isOpened) {
+        m_dialog->setSuggestedPack();
+    }
     if (!curr.isValid()) {
-        if (isOpened) {
-            m_dialog->setSuggestedPack();
-        }
         return;
     }
 
@@ -141,7 +143,7 @@ void ModrinthPage::onSelectionChanged(QModelIndex curr, [[maybe_unused]] QModelI
         auto [job, response] = ModrinthAPI::get().getProjectTask(m_current->addonId.toString(), true);
 
         QObject::connect(job.get(), &NetJob::succeeded, job.get(), [this, id, curr, response] {
-            if (id != m_current->addonId) {
+            if (!m_current || id != m_current->addonId) {
                 return;  // wrong request?
             }
 
@@ -181,7 +183,7 @@ void ModrinthPage::onSelectionChanged(QModelIndex curr, [[maybe_unused]] QModelI
         auto addonId = m_current->addonId;
         // Use default if no callbacks are set
         callbacks.onSucceed = [this, curr, addonId](auto& doc) {
-            if (addonId != m_current->addonId) {
+            if (!m_current || addonId != m_current->addonId) {
                 return;  // wrong request
             }
 

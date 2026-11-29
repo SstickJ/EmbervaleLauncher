@@ -38,9 +38,12 @@
 #include "ui/dialogs/skins/SkinManageDialog.h"
 #include "ui_AccountListPage.h"
 
+#include <QHBoxLayout>
 #include <QItemSelectionModel>
+#include <QLabel>
 #include <QMenu>
 #include <QPushButton>
+#include <QToolButton>
 
 #include <QDebug>
 
@@ -53,9 +56,37 @@
 AccountListPage::AccountListPage(QWidget* parent) : QMainWindow(parent), ui(new Ui::AccountListPage)
 {
     ui->setupUi(this);
-    ui->listView->setEmptyString(
-        tr("Welcome!\n"
-           "If you're new here, you can select the \"Add Microsoft\" button to link your Microsoft account."));
+    auto* header = new QHBoxLayout;
+    header->setSpacing(14);
+    m_signInStatus = new QLabel(this);
+    m_signInStatus->setWordWrap(true);
+    header->addWidget(m_signInStatus, 1);
+    m_addMicrosoft = new QPushButton(this);
+    m_addMicrosoft->setObjectName("addMicrosoftAccount");
+    m_addMicrosoft->setProperty("embervalePrimary", true);
+    connect(m_addMicrosoft, &QPushButton::clicked, ui->actionAddMicrosoft, &QAction::trigger);
+    header->addWidget(m_addMicrosoft, 0, Qt::AlignTop);
+
+    m_accountActions = new QMenu(this);
+    m_accountActions->addAction(ui->actionAddOffline);
+    m_accountActions->addSeparator();
+    m_accountActions->addAction(ui->actionSetDefault);
+    m_accountActions->addAction(ui->actionNoDefault);
+    m_accountActions->addAction(ui->actionManageSkins);
+    m_accountActions->addAction(ui->actionRefresh);
+    m_accountActions->addSeparator();
+    m_accountActions->addAction(ui->actionMoveUp);
+    m_accountActions->addAction(ui->actionMoveDown);
+    m_accountActions->addAction(ui->actionRemove);
+    m_moreActions = new QToolButton(this);
+    m_moreActions->setObjectName("accountActions");
+    m_moreActions->setToolButtonStyle(Qt::ToolButtonTextOnly);
+    m_moreActions->setPopupMode(QToolButton::InstantPopup);
+    m_moreActions->setMenu(m_accountActions);
+    header->addWidget(m_moreActions, 0, Qt::AlignTop);
+    ui->accountsLayout->setSpacing(14);
+    ui->accountsLayout->insertLayout(0, header);
+
     ui->listView->setEmptyMode(VersionListView::String);
     ui->listView->setContextMenuPolicy(Qt::CustomContextMenu);
 
@@ -83,11 +114,8 @@ AccountListPage::AccountListPage(QWidget* parent) : QMainWindow(parent), ui(new 
 
     updateButtonStates();
 
-    // Xbox authentication won't work without a client identifier, so disable the button if it is missing
-    if (~APPLICATION->capabilities() & Application::SupportsMSA) {
-        ui->actionAddMicrosoft->setVisible(false);
-        ui->actionAddMicrosoft->setToolTip(tr("No Microsoft Authentication client ID was set."));
-    }
+    connect(APPLICATION, &Application::globalSettingsApplied, this, &AccountListPage::updateSignInState);
+    retranslate();
 }
 
 AccountListPage::~AccountListPage()
@@ -98,28 +126,32 @@ AccountListPage::~AccountListPage()
 void AccountListPage::retranslate()
 {
     ui->retranslateUi(this);
+    m_moreActions->setText(tr("Account actions"));
+    updateSignInState();
+}
+
+void AccountListPage::updateSignInState()
+{
+    const bool configured = APPLICATION->capabilities().testFlag(Application::SupportsMSA);
+    const auto label = configured ? tr("Add Microsoft account") : tr("Configure Microsoft sign-in");
+    ui->actionAddMicrosoft->setText(label);
+    m_addMicrosoft->setText(label);
+    m_signInStatus->setText(configured ? tr("Use the Microsoft account that owns Minecraft: Java Edition.")
+                                     : tr("This build needs an Embervale application ID approved for Minecraft sign-in."));
+    ui->listView->setEmptyString(tr("No accounts added yet."));
 }
 
 void AccountListPage::ShowContextMenu(const QPoint& pos)
 {
-    auto menu = ui->toolBar->createContextMenu(this, tr("Context menu"));
-    menu->exec(ui->listView->mapToGlobal(pos));
-    delete menu;
+    m_accountActions->popup(ui->listView->viewport()->mapToGlobal(pos));
 }
 
 void AccountListPage::changeEvent(QEvent* event)
 {
     if (event->type() == QEvent::LanguageChange) {
-        ui->retranslateUi(this);
+        retranslate();
     }
     QMainWindow::changeEvent(event);
-}
-
-QMenu* AccountListPage::createPopupMenu()
-{
-    QMenu* filteredMenu = QMainWindow::createPopupMenu();
-    filteredMenu->removeAction(ui->toolBar->toggleViewAction());
-    return filteredMenu;
 }
 
 void AccountListPage::listChanged()
@@ -129,6 +161,10 @@ void AccountListPage::listChanged()
 
 void AccountListPage::on_actionAddMicrosoft_triggered()
 {
+    if (!APPLICATION->capabilities().testFlag(Application::SupportsMSA)) {
+        APPLICATION->ShowGlobalSettings(this, "apis");
+        return;
+    }
     auto account = MSALoginDialog::newAccount(this);
     if (account) {
         m_accounts->addAccount(account);
@@ -221,6 +257,8 @@ void AccountListPage::updateButtonStates()
         int indexOfLast = m_accounts->count() - 1;
         accountCanMoveDown = selected.row() < indexOfLast;
     }
+    ui->actionAddOffline->setEnabled(m_accounts->anyAccountIsValid());
+    m_moreActions->setEnabled(m_accounts->count() > 0);
     ui->actionRemove->setEnabled(accountIsReady);
     ui->actionSetDefault->setEnabled(accountIsReady);
     ui->actionManageSkins->setEnabled(accountIsReady && accountIsOnline);

@@ -40,18 +40,20 @@
 
 #pragma once
 
-#include <QMainWindow>
+#include <QWidget>
 #include <QSortFilterProxyModel>
 
 #include "minecraft/MinecraftInstance.h"
 #include "minecraft/PackProfile.h"
 #include "ui/pages/BasePage.h"
 
+class QMenu;
+
 namespace Ui {
 class VersionPage;
 }
 
-class VersionPage : public QMainWindow, public BasePage {
+class VersionPage : public QWidget, public BasePage {
     Q_OBJECT
 
    public:
@@ -84,19 +86,14 @@ class VersionPage : public QMainWindow, public BasePage {
     void on_actionMinecraftFolder_triggered();
     void on_actionLibrariesFolder_triggered();
 
-    void updateVersionControls();
+    void updateSelection();
 
    private:
     ComponentPtr current();
-    int currentRow();
-    void updateButtons(int row = -1);
+    int profileRow(const QModelIndex& index) const;
+    int currentRow() const;
+    void updateButtons();
     void preselect(int row = 0);
-    int doUpdate();
-
-   protected:
-    QMenu* createPopupMenu() override;
-
-    /// FIXME: this shouldn't be necessary!
     bool reloadPackProfile();
 
    private:
@@ -104,14 +101,12 @@ class VersionPage : public QMainWindow, public BasePage {
     QSortFilterProxyModel* m_filterModel;
     PackProfile* m_profile;
     MinecraftInstance* m_inst;
-    int currentIdx = 0;
-
-   public slots:
-    void versionCurrent(const QModelIndex& current, const QModelIndex& previous);
+    QMenu* m_componentMenu;
+    QMenu* m_installMenu;
+    QMenu* m_filesMenu;
 
    private slots:
     void onGameUpdateError(const QString& error);
-    void packageCurrent(const QModelIndex& current, const QModelIndex& previous);
     void showContextMenu(const QPoint& pos);
     void onFilterTextChanged(const QString& newContents);
 };
