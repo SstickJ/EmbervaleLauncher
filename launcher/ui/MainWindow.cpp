@@ -807,15 +807,24 @@ void MainWindow::showReleaseWorkspace()
     showWorkspace(m_releaseWorkspace, m_releaseNavigation);
 }
 
-void MainWindow::showActionWorkspace(QDialog* workspace)
+void MainWindow::showActionWorkspace(QDialog* dialog)
 {
-    workspace->setWindowFlags(Qt::Widget);
+    auto* workspace = new QWidget(m_workspaces);
+    auto* layout = new QVBoxLayout(workspace);
+    layout->setContentsMargins(24, 18, 24, 16);
+    layout->setSpacing(13);
+    auto* title = new QLabel(dialog->windowTitle(), workspace);
+    title->setTextFormat(Qt::PlainText);
+    title->setObjectName("operationHeading");
+    layout->addWidget(title);
+    dialog->setParent(workspace, Qt::Widget);
+    layout->addWidget(dialog, 1);
     if (!showWorkspace(workspace, m_libraryButton)) {
         workspace->deleteLater();
         return;
     }
     m_actionWorkspace = workspace;
-    connect(workspace, &QDialog::finished, this, [this, workspace] {
+    connect(dialog, &QDialog::finished, this, [this, workspace] {
         if (m_actionWorkspace == workspace) {
             showLibrary();
         }

@@ -36,9 +36,6 @@
 
 #include "ImportPage.h"
 
-#include "ui/dialogs/CustomMessageBox.h"
-#include "ui/dialogs/ProgressDialog.h"
-
 #include "ui_ImportPage.h"
 
 #include <QDragEnterEvent>
@@ -46,7 +43,9 @@
 #include <QFileDialog>
 #include <QMimeData>
 #include <QMimeDatabase>
-#include <QSignalBlocker>
+#include <QPointer>
+#include <QTimer>
+#include <QUrlQuery>
 #include <QValidator>
 #include <utility>
 
@@ -57,7 +56,6 @@
 #include "Json.h"
 
 #include "InstanceImportTask.h"
-#include "net/NetJob.h"
 
 namespace {
 bool isArchiveDrop(const QMimeData* data)
@@ -154,95 +152,115 @@ void ImportPage::updateState()
     if (!isOpened) {
         return;
     }
-    if (ui->modpackEdit->hasAcceptableInput()) {
-        QString input = ui->modpackEdit->text().trimmed();
-        auto url = QUrl::fromUserInput(input);
-        if (url.isLocalFile()) {
-            // FIXME: actually do some validation of what's inside here... this is fake AF
-            QFileInfo fi(input);
 
-            // Allow non-latin people to use ZIP files!
-            bool isZip = QMimeDatabase().mimeTypeForUrl(url).suffixes().contains("zip");
-            // mrpack is a modrinth pack
-            bool isMRPack = fi.suffix() == "mrpack";
+    cancelLookup();
+    dialog->setSuggestedPack();
+    const QString input = ui->modpackEdit->text().trimmed();
+    if (input.isEmpty()) {
+        ui->sourceStatus->clear();
+        return;
+    }
+    if (!ui->modpackEdit->hasAcceptableInput()) {
+        ui->sourceStatus->setText(tr("Choose an existing archive or enter a complete download URL."));
+        return;
+    }
 
-            if (fi.exists() && (isZip || isMRPack)) {
-                auto extra_info = QMap(m_extra_info);
-                qDebug() << "Pack Extra Info" << extra_info << m_extra_info;
-                dialog->setSuggestedPack(fi.completeBaseName(), new InstanceImportTask(url, false, this, std::move(extra_info)));
-                dialog->setSuggestedIcon("default");
-            }
-        } else if (url.scheme() == "curseforge") {
-            // need to find the download link for the modpack
-            // format of url curseforge://install?addonId=IDHERE&fileId=IDHERE
-            QUrlQuery query(url);
-            if (query.allQueryItemValues("addonId").isEmpty() || query.allQueryItemValues("fileId").isEmpty()) {
-                qDebug() << "Invalid curseforge link:" << url;
-                return;
-            }
-            auto addonId = query.allQueryItemValues("addonId")[0];
-            auto fileId = query.allQueryItemValues("fileId")[0];
-
-            auto [job, array] = FlameAPI::getFile(addonId, fileId);
-
-            connect(job.get(), &NetJob::failed, this, [this](const QString& reason) {
-                CustomMessageBox::selectable(this, tr("Error"), reason, QMessageBox::Critical)->show();
-            });
-            connect(job.get(), &NetJob::succeeded, this, [this, array, addonId, fileId] {
-                qDebug() << "Returned CFURL Json:\n" << array->toStdString().c_str();
-                auto doc = Json::requireDocument(*array);
-                if (!doc) {
-                    CustomMessageBox::selectable(this, tr("Error"), doc.error(), QMessageBox::Critical)->show();
-                    return;
-                }
-                auto data = doc->object()["data"].toObject();
-                // No way to find out if it's a mod or a modpack before here
-                // And also we need to check if it ends with .zip, instead of any better way
-                auto fileName = data["fileName"].toString();
-                if (fileName.endsWith(".zip")) {
-                    // Have to use ensureString then use QUrl to get proper url encoding
-                    auto dl_url = QUrl(data["downloadUrl"].toString(""));
-                    if (!dl_url.isValid()) {
-                        CustomMessageBox::selectable(
-                            this, tr("Error"),
-                            tr("The modpack %1 is blocked for third-parties! Please download it manually.").arg(fileName),
-                            QMessageBox::Critical)
-                            ->show();
-                        return;
-                    }
-
-                    QFileInfo dl_file(dl_url.fileName());
-                    QString pack_name = data["displayName"].toString(dl_file.completeBaseName());
-
-                    QMap<QString, QString> extra_info;
-                    extra_info.insert("pack_id", addonId);
-                    extra_info.insert("pack_version_id", fileId);
-
-                    dialog->setSuggestedPack(pack_name, new InstanceImportTask(dl_url, false, this, std::move(extra_info)));
-                    dialog->setSuggestedIcon("default");
-
-                } else {
-                    CustomMessageBox::selectable(this, tr("Error"), tr("This url isn't a valid modpack !"), QMessageBox::Critical)->show();
-                }
-            });
-            ProgressDialog dlUrlDialod(this);
-            dlUrlDialod.showSkipButton();
-            dlUrlDialod.execWithTask(job.get());
+    const QFileInfo candidate(input);
+    auto url = candidate.exists() ? QUrl::fromLocalFile(candidate.absoluteFilePath()) : QUrl::fromUserInput(input);
+    if (url.isLocalFile()) {
+        const QFileInfo file(url.toLocalFile());
+        const bool isZip = QMimeDatabase().mimeTypeForUrl(url).suffixes().contains("zip");
+        const bool isModrinthPack = file.suffix().compare("mrpack", Qt::CaseInsensitive) == 0;
+        if (!file.isFile() || (!isZip && !isModrinthPack)) {
+            ui->sourceStatus->setText(tr("Choose an existing ZIP or Modrinth pack file."));
             return;
-        } else {
-            if (input.endsWith("?client=y")) {
-                input.chop(9);
-                input.append("/file");
-                url = QUrl::fromUserInput(input);
-            }
-            // hook, line and sinker.
-            QFileInfo fi(url.fileName());
-            auto extra_info = QMap(m_extra_info);
-            dialog->setSuggestedPack(fi.completeBaseName(), new InstanceImportTask(url, false, this, std::move(extra_info)));
-            dialog->setSuggestedIcon("default");
         }
+        dialog->setSuggestedPack(file.completeBaseName(), new InstanceImportTask(url, false, this, m_extra_info));
+        ui->sourceStatus->setText(tr("Ready to import %1").arg(file.fileName()));
+    } else if (url.scheme() == "curseforge") {
+        resolveCurseForgeLink(url);
+        return;
     } else {
-        dialog->setSuggestedPack();
+        if (url.scheme() != "http" && url.scheme() != "https") {
+            ui->sourceStatus->setText(tr("Use an HTTP or HTTPS download link."));
+            return;
+        }
+        if (input.endsWith("?client=y")) {
+            url.setQuery(QString());
+            url.setPath(url.path() + "/file");
+        }
+        const QString name = QFileInfo(url.fileName()).completeBaseName();
+        dialog->setSuggestedPack(name.isEmpty() ? tr("Imported instance") : name,
+                                 new InstanceImportTask(url, false, this, m_extra_info));
+        ui->sourceStatus->setText(tr("The archive will download when you import it."));
+    }
+    dialog->setSuggestedIcon("default");
+}
+
+void ImportPage::resolveCurseForgeLink(const QUrl& url)
+{
+    const QUrlQuery query(url);
+    const QString addonId = query.queryItemValue("addonId");
+    const QString fileId = query.queryItemValue("fileId");
+    bool addonValid = false;
+    bool fileValid = false;
+    const auto addonNumber = addonId.toUInt(&addonValid);
+    const auto fileNumber = fileId.toUInt(&fileValid);
+    if (!addonValid || !fileValid || addonNumber == 0 || fileNumber == 0) {
+        ui->sourceStatus->setText(tr("This CurseForge link is missing a valid project or file ID."));
+        return;
+    }
+
+    ui->sourceStatus->setText(tr("Looking up this CurseForge pack…"));
+    auto [job, payload] = FlameAPI::getFile(addonId, fileId);
+    m_lookup = std::move(job);
+    connect(m_lookup.get(), &Task::failed, this, [this](const QString& reason) {
+        ui->sourceStatus->setText(tr("Could not find the CurseForge pack. %1").arg(reason));
+    });
+    connect(m_lookup.get(), &Task::succeeded, this, [this, payload, addonId, fileId] {
+        const auto doc = Json::requireDocument(*payload);
+        if (!doc) {
+            ui->sourceStatus->setText(tr("CurseForge returned an unreadable response."));
+            return;
+        }
+        const auto data = doc->object()["data"].toObject();
+        const QString fileName = data["fileName"].toString();
+        if (!fileName.endsWith(".zip", Qt::CaseInsensitive)) {
+            ui->sourceStatus->setText(tr("This CurseForge link does not point to a modpack archive."));
+            return;
+        }
+        const QUrl download(data["downloadUrl"].toString());
+        if (!download.isValid() || download.host().isEmpty() || (download.scheme() != "https" && download.scheme() != "http")) {
+            ui->sourceStatus->setText(tr("CurseForge does not offer this pack to third-party launchers. Download its ZIP and import it."));
+            return;
+        }
+        auto info = m_extra_info;
+        info.insert("pack_id", addonId);
+        info.insert("pack_version_id", fileId);
+        QString name = data["displayName"].toString();
+        if (name.isEmpty()) {
+            name = QFileInfo(fileName).completeBaseName();
+        }
+        dialog->setSuggestedPack(name, new InstanceImportTask(download, false, this, std::move(info)));
+        dialog->setSuggestedIcon("default");
+        ui->sourceStatus->setText(tr("Ready to import %1").arg(name));
+    });
+    const QPointer<Task> pending = m_lookup.get();
+    QTimer::singleShot(300, this, [this, pending] {
+        if (pending && m_lookup.get() == pending.data()) {
+            pending->start();
+        }
+    });
+}
+
+void ImportPage::cancelLookup()
+{
+    auto prior = std::exchange(m_lookup, {});
+    if (prior) {
+        disconnect(prior.get(), nullptr, this, nullptr);
+        if (prior->isRunning()) {
+            prior->abort();
+        }
     }
 }
 

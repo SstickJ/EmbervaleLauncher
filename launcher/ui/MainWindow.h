@@ -259,7 +259,7 @@ class MainWindow : public QMainWindow {
     EmbervaleSettings* m_settingsWorkspace = nullptr;
     NewInstanceDialog* m_instanceWorkflow = nullptr;
     EmbervaleReleases* m_releaseWorkspace = nullptr;
-    QDialog* m_actionWorkspace = nullptr;
+    QWidget* m_actionWorkspace = nullptr;
     QWidget* m_operationWorkspace = nullptr;
     QToolButton* m_activeNavigation = nullptr;
     bool m_libraryToolBarVisible = true;
