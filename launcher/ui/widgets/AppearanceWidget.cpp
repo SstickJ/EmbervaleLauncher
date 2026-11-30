@@ -43,6 +43,7 @@
 #include <QSignalBlocker>
 #include "BuildConfig.h"
 #include "ui/themes/ThemeManager.h"
+#include "ui/themes/EmbervaleMotion.h"
 
 #include <Application.h>
 #include "settings/SettingsObject.h"
@@ -50,6 +51,27 @@
 AppearanceWidget::AppearanceWidget(QWidget* parent) : QWidget(parent), m_ui(new Ui::AppearanceWidget)
 {
     m_ui->setupUi(this);
+    setStyleSheet(QStringLiteral(R"(
+        QFrame[appearanceSurface="true"] {
+            background: palette(base);
+            border: 1px solid palette(mid);
+            border-radius: 12px;
+        }
+        QLabel[appearanceHeading="true"] { font-size: 16px; font-weight: 700; }
+        QToolButton#appearanceDark, QToolButton#appearanceLight { min-height: 34px; }
+        QPushButton#appearanceCustomization { text-align: left; min-height: 32px; }
+    )"));
+    m_ui->customizationArea->hide();
+    m_ui->appearanceDark->setMinimumHeight(44);
+    m_ui->appearanceLight->setMinimumHeight(44);
+    m_ui->appearanceCustomization->setIcon(QIcon(":/backgrounds/chevron-down.svg"));
+    connect(m_ui->appearanceCustomization, &QPushButton::toggled, this, [this](bool expanded) {
+        m_ui->customizationArea->setVisible(expanded);
+        m_ui->appearanceCustomization->setIcon(QIcon(expanded ? ":/backgrounds/chevron-up.svg" : ":/backgrounds/chevron-down.svg"));
+        if (expanded) {
+            EmbervaleMotion::reveal(m_ui->customizationArea);
+        }
+    });
     m_ui->launcherAnimations->setChecked(APPLICATION->settings()->get("LauncherAnimations").toBool());
     connect(m_ui->launcherAnimations, &QCheckBox::toggled, this,
             [](bool enabled) { APPLICATION->settings()->set("LauncherAnimations", enabled); });
@@ -61,6 +83,7 @@ AppearanceWidget::AppearanceWidget(QWidget* parent) : QWidget(parent), m_ui(new 
     m_defaultFormat = QTextCharFormat(m_ui->consolePreview->currentCharFormat());
 
     loadSettings();
+    m_ui->catSettingsBox->setEnabled(m_ui->enableCatCheckBox->isChecked());
     updateConsolePreview();
     updateCatPreview();
 

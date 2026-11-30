@@ -9,6 +9,7 @@
 
 class BasePageProvider;
 class QBoxLayout;
+class QGridLayout;
 class QLabel;
 class QLayout;
 class QLineEdit;
@@ -46,11 +47,14 @@ class EmbervaleSettings final : public QWidget, public BasePageContainer {
 
    protected:
     void changeEvent(QEvent* event) override;
+    void resizeEvent(QResizeEvent* event) override;
 
    private:
     struct Entry {
         BasePage* page;
         QToolButton* button;
+        QLabel* label;
+        QLabel* summary;
         int group;
         int stackIndex;
     };
@@ -60,6 +64,8 @@ class EmbervaleSettings final : public QWidget, public BasePageContainer {
     void showDirectory();
     QString pageTitle(const BasePage* page) const;
     void updateNavigation();
+    void arrangeGroups();
+    QString pageSummary(const BasePage* page) const;
     void retranslate();
     QStringList groupNames() const;
     int groupFor(const QString& pageId) const;
@@ -74,7 +80,8 @@ class EmbervaleSettings final : public QWidget, public BasePageContainer {
     QList<QWidget*> m_groupPanels;
     QList<QBoxLayout*> m_groupLinks;
     QStackedWidget* m_stack = nullptr;
-    QBoxLayout* m_groupRow = nullptr;
+    QGridLayout* m_directoryGrid = nullptr;
+    int m_directoryColumns = 0;
     QBoxLayout* m_footer = nullptr;
     QLabel* m_title = nullptr;
     QLabel* m_pageTitle = nullptr;

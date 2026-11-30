@@ -3,6 +3,8 @@
 
 #include <QEvent>
 #include <QFrame>
+#include <QGridLayout>
+#include <QResizeEvent>
 #include <QHBoxLayout>
 #include <QLabel>
 #include <QLineEdit>
@@ -31,6 +33,7 @@ EmbervaleSettings::EmbervaleSettings(BasePageProvider* provider, QString initial
         auto* panel = new QWidget(this);
         auto* section = new QVBoxLayout(panel);
         section->setContentsMargins(0, 0, 0, 0);
+        panel->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Maximum);
         section->setSpacing(8);
         auto* heading = new QLabel(panel);
         heading->setObjectName("settingsCategory");
@@ -38,7 +41,7 @@ EmbervaleSettings::EmbervaleSettings(BasePageProvider* provider, QString initial
         auto* links = new QVBoxLayout;
         links->setSpacing(8);
         section->addLayout(links);
-        m_groupRow->insertWidget(m_groupRow->count() - 1, panel);
+        m_directoryGrid->addWidget(panel, group, 0);
         m_groups.append(heading);
         m_groupPanels.append(panel);
         m_groupLinks.append(links);
@@ -68,14 +71,36 @@ EmbervaleSettings::EmbervaleSettings(BasePageProvider* provider, QString initial
         button->setProperty("settingsEntry", true);
         button->setToolButtonStyle(Qt::ToolButtonTextOnly);
         button->setFocusPolicy(Qt::StrongFocus);
-        button->setMinimumHeight(44);
-        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Preferred);
+        button->setMinimumHeight(qMax(72, button->fontMetrics().lineSpacing() * 3 + 20));
+        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        auto* row = new QHBoxLayout(button);
+        row->setContentsMargins(16, 8, 16, 8);
+        row->setSpacing(12);
+        auto* copy = new QVBoxLayout;
+        copy->setContentsMargins(0, 0, 0, 0);
+        copy->setSpacing(3);
+        auto* title = new QLabel(button);
+        title->setObjectName("settingsEntryTitle");
+        title->setTextFormat(Qt::PlainText);
+        auto* detail = new QLabel(button);
+        detail->setObjectName("settingsEntrySummary");
+        detail->setTextFormat(Qt::PlainText);
+        detail->setWordWrap(true);
+        copy->addWidget(title);
+        copy->addWidget(detail);
+        row->addLayout(copy, 1);
+        auto* arrow = new QLabel(button);
+        arrow->setPixmap(QIcon(":/backgrounds/chevron-side.svg").pixmap(13));
+        row->addWidget(arrow, 0, Qt::AlignVCenter);
+        for (auto* label : { title, detail, arrow }) {
+            label->setAttribute(Qt::WA_TransparentForMouseEvents);
+        }
         connect(button, &QToolButton::clicked, this, [this, page] {
             showPage(page);
             m_directoryBack->setFocus(Qt::OtherFocusReason);
         });
         m_groupLinks[group]->addWidget(button);
-        m_entries.append({ page, button, group, stackIndex });
+        m_entries.append({ page, button, title, detail, group, stackIndex });
     }
     retranslate();
     selectPage(std::move(initialPage));
@@ -87,11 +112,19 @@ void EmbervaleSettings::buildLayout()
         QLabel#settingsTitle { font-size: 30px; font-weight: 700; }
         QLabel#settingsPageTitle { font-size: 22px; font-weight: 650; }
         QLabel#settingsCategory { color: palette(placeholder-text); font-weight: 650; }
-        QLabel#settingsNoResults { color: palette(placeholder-text); }
+        QLabel#settingsNoResults, QLabel#settingsEntrySummary { color: palette(placeholder-text); }
+        QLabel#settingsEntryTitle { font-size: 16px; font-weight: 650; }
+        QLabel#settingsEntrySummary { font-size: 14px; }
+        QLineEdit#settingsSearch { border-radius: 12px; padding: 6px 12px; }
+        QFrame#preferencesFooter { border-top: 1px solid palette(mid); }
+        QPushButton#settingsDirectoryBack { background: transparent; border-color: transparent; }
+        QPushButton#settingsDirectoryBack:hover { background: palette(alternate-base); }
+        QPushButton#settingsDirectoryBack:focus { border-color: palette(highlight); }
         QToolButton[settingsEntry="true"] {
             background: palette(base);
             border: 1px solid transparent;
             border-radius: 12px;
+            min-height: 72px;
             padding: 0 16px;
             text-align: left;
         }
@@ -109,12 +142,13 @@ void EmbervaleSettings::buildLayout()
     m_title->setTextFormat(Qt::PlainText);
     m_title->setWordWrap(true);
     m_title->setObjectName("settingsTitle");
-    header->addWidget(m_title, 1);
+
     m_directoryBack = new QPushButton(this);
     m_directoryBack->setObjectName("settingsDirectoryBack");
     m_directoryBack->setMinimumHeight(44);
     connect(m_directoryBack, &QPushButton::clicked, this, &EmbervaleSettings::showDirectory);
     header->addWidget(m_directoryBack);
+    header->addWidget(m_title, 1);
     root->addLayout(header);
 
     m_pageTitle = new QLabel(this);
@@ -136,6 +170,7 @@ void EmbervaleSettings::buildLayout()
     m_search->setObjectName("settingsSearch");
     m_search->setMinimumHeight(44);
     m_search->setClearButtonEnabled(true);
+    m_search->addAction(QIcon(":/backgrounds/search.svg"), QLineEdit::LeadingPosition);
     directoryLayout->addWidget(m_search);
     connect(m_search, &QLineEdit::textChanged, this, &EmbervaleSettings::updateNavigation);
     connect(m_search, &QLineEdit::returnPressed, this, [this] {
@@ -151,22 +186,28 @@ void EmbervaleSettings::buildLayout()
     scroll->setFrameShape(QFrame::NoFrame);
     scroll->setWidgetResizable(true);
     auto* links = new QWidget(scroll);
-    m_groupRow = new QVBoxLayout(links);
-    m_groupRow->setContentsMargins(0, 0, 8, 0);
-    m_groupRow->setSpacing(24);
+    auto* sections = new QVBoxLayout(links);
+    sections->setContentsMargins(0, 0, 8, 0);
+    sections->setSpacing(16);
+    m_directoryGrid = new QGridLayout;
+    m_directoryGrid->setHorizontalSpacing(24);
+    m_directoryGrid->setVerticalSpacing(24);
+    sections->addLayout(m_directoryGrid);
     m_noResults = new QLabel(links);
     m_noResults->setObjectName("settingsNoResults");
     m_noResults->setWordWrap(true);
-    m_groupRow->addWidget(m_noResults);
-    m_groupRow->addStretch();
+    sections->addWidget(m_noResults);
+    sections->addStretch();
     scroll->setWidget(links);
     directoryLayout->addWidget(scroll, 1);
     m_stack->addWidget(directory);
 
-    m_footer = new QHBoxLayout;
+    auto* footer = new QFrame(this);
+    footer->setObjectName("preferencesFooter");
+    m_footer = new QHBoxLayout(footer);
+    m_footer->setContentsMargins(0, 8, 0, 0);
     m_footer->setSpacing(8);
-    root->addLayout(m_footer);
-    auto* footer = this;
+    root->addWidget(footer);
     if (m_mode == Mode::Global) {
         m_help = new QPushButton(footer);
         m_cancel = new QPushButton(footer);
@@ -189,7 +230,7 @@ void EmbervaleSettings::buildLayout()
 QStringList EmbervaleSettings::groupNames() const
 {
     if (m_mode == Mode::Global) {
-        return { tr("Embervale"), tr("Game and runtime"), tr("Accounts and services") };
+        return { tr("Launcher"), tr("Game and runtime"), tr("Connections") };
     }
     return { tr("Instance setup"), tr("Add-ons"), tr("Game data"), tr("Diagnostics") };
 }
@@ -283,6 +324,51 @@ QString EmbervaleSettings::pageTitle(const BasePage* page) const
     return page->displayName();
 }
 
+QString EmbervaleSettings::pageSummary(const BasePage* page) const
+{
+    if (m_mode != Mode::Global) {
+        return {};
+    }
+    const auto id = page->id();
+    if (id == "launcher-settings") return tr("Instance folders, library behavior, and updates");
+    if (id == "appearance-settings") return tr("Theme, motion, icons, and console text");
+    if (id == "language-settings") return tr("Display language and regional formats");
+    if (id == "minecraft-settings") return tr("Default window, game, and launch behavior");
+    if (id == "java-settings") return tr("Java installations, memory, and runtime checks");
+    if (id == "external-tools") return tr("Programs and integrations used by the launcher");
+    if (id == "accounts") return tr("Sign in and choose a player account");
+    if (id == "apis") return tr("Catalog access, developer keys, and metadata");
+    if (id == "proxy-settings") return tr("Proxy server and connection credentials");
+    return {};
+}
+
+void EmbervaleSettings::arrangeGroups()
+{
+    const int columns = m_mode == Mode::Global && width() >= 920 ? 2 : 1;
+    m_directoryColumns = columns;
+    for (auto* panel : m_groupPanels) {
+        m_directoryGrid->removeWidget(panel);
+    }
+    m_directoryGrid->setColumnStretch(0, 1);
+    m_directoryGrid->setColumnStretch(1, columns == 2 ? 1 : 0);
+    int slot = 0;
+    for (auto* panel : m_groupPanels) {
+        if (!panel->isHidden()) {
+            m_directoryGrid->addWidget(panel, slot / columns, slot % columns, Qt::AlignTop);
+            ++slot;
+        }
+    }
+}
+
+void EmbervaleSettings::resizeEvent(QResizeEvent* event)
+{
+    QWidget::resizeEvent(event);
+    const int columns = m_mode == Mode::Global && width() >= 920 ? 2 : 1;
+    if (m_directoryGrid && columns != m_directoryColumns) {
+        arrangeGroups();
+    }
+}
+
 void EmbervaleSettings::showPage(BasePage* page)
 {
     if (page != m_currentPage) {
@@ -322,7 +408,7 @@ void EmbervaleSettings::updateNavigation()
     QList<bool> groupVisible(m_groupPanels.size(), false);
     bool hasResults = false;
     for (const auto& entry : m_entries) {
-        const auto searchable = QString("%1 %2 %3").arg(pageTitle(entry.page), entry.page->displayName(), m_groups[entry.group]->text());
+        const auto searchable = QString("%1 %2 %3 %4").arg(pageTitle(entry.page), entry.page->displayName(), m_groups[entry.group]->text(), pageSummary(entry.page));
         bool matches = entry.page->shouldDisplay();
         for (const auto& term : terms) {
             matches = matches && searchable.contains(term, Qt::CaseInsensitive);
@@ -334,6 +420,7 @@ void EmbervaleSettings::updateNavigation()
     for (int group = 0; group < m_groupPanels.size(); ++group) {
         m_groupPanels[group]->setVisible(groupVisible[group]);
     }
+    arrangeGroups();
     m_noResults->setVisible(!hasResults);
     m_noResults->setText(query.isEmpty() ? tr("There are no options to show here.") : tr("No sections match your search."));
     m_directoryBack->setVisible(m_currentPage != nullptr);
@@ -410,7 +497,7 @@ void EmbervaleSettings::help()
 void EmbervaleSettings::retranslate()
 {
     if (!m_titleOverride) {
-        m_title->setText(m_mode == Mode::Global ? tr("Settings") : tr("Manage instance"));
+        m_title->setText(m_mode == Mode::Global ? tr("Preferences") : tr("Manage instance"));
     }
     const auto names = groupNames();
     for (int group = 0; group < m_groups.size(); ++group) {
@@ -419,16 +506,21 @@ void EmbervaleSettings::retranslate()
     for (const auto& entry : m_entries) {
         entry.page->retranslate();
         const auto title = pageTitle(entry.page);
-        entry.button->setText(QString(title).replace("&", "&&"));
+        const auto summary = pageSummary(entry.page);
+        entry.label->setText(title);
+        entry.summary->setText(summary);
+        entry.summary->setVisible(!summary.isEmpty());
+        entry.button->setToolTip(summary.isEmpty() ? title : summary);
 #ifndef QT_NO_ACCESSIBILITY
         entry.button->setAccessibleName(title);
+        entry.button->setAccessibleDescription(summary);
 #endif
     }
     m_search->setPlaceholderText(m_mode == Mode::Global ? tr("Find a settings section") : tr("Find an instance section"));
 #ifndef QT_NO_ACCESSIBILITY
     m_search->setAccessibleName(m_search->placeholderText());
 #endif
-    m_directoryBack->setText(m_mode == Mode::Global ? tr("All settings") : tr("All sections"));
+    m_directoryBack->setText(m_mode == Mode::Global ? tr("All preferences") : tr("All sections"));
     if (m_help) {
         m_help->setText(tr("Section help"));
         m_cancel->setText(tr("Return to launcher"));
