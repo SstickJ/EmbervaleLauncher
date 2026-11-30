@@ -2,6 +2,7 @@
 #include "EmbervaleMotion.h"
 
 #include <QGraphicsOpacityEffect>
+#include <cmath>
 #include <QPointer>
 #include <QPropertyAnimation>
 #include <QTimer>
@@ -32,7 +33,13 @@ void EmbervaleMotion::reveal(QWidget* widget)
     auto* animation = new QPropertyAnimation(effect, "opacity", effect);
     animation->setDuration(180);
     animation->setEndValue(1.0);
-    animation->setEasingCurve(QEasingCurve::OutCubic);
+    QEasingCurve settling;
+    settling.setCustomType([](qreal t) -> qreal {
+        constexpr qreal stiffness = 8;
+        const auto response = [](qreal x) { return 1 - (1 + stiffness * x) * std::exp(-stiffness * x); };
+        return response(t) / response(1);
+    });
+    animation->setEasingCurve(settling);
     QObject::connect(animation, &QPropertyAnimation::finished, widget, [widget, effect = QPointer(effect)] {
         QTimer::singleShot(0, widget, [widget, effect] {
             if (effect && widget->graphicsEffect() == effect) {

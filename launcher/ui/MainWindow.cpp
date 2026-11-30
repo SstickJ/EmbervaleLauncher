@@ -184,6 +184,70 @@ class LibraryBanner final : public QWidget {
     const QPixmap m_landscape{ ":/backgrounds/embervale" };
 };
 
+enum class WorkspaceGlyph { Library, Build, Discover, News, Settings, Locations, Commands };
+
+QIcon workspaceIcon(WorkspaceGlyph glyph)
+{
+    QPixmap image(48, 48);
+    image.setDevicePixelRatio(2);
+    image.fill(Qt::transparent);
+    QPainter painter(&image);
+    painter.setRenderHint(QPainter::Antialiasing);
+    painter.setPen(QPen(QColor("#927989"), 1.65, Qt::SolidLine, Qt::RoundCap, Qt::RoundJoin));
+    switch (glyph) {
+        case WorkspaceGlyph::Library:
+            for (qreal x : { 4.0, 13.0 }) {
+                for (qreal y : { 4.0, 13.0 }) {
+                    painter.drawRoundedRect(QRectF(x, y, 7, 7), 1.4, 1.4);
+                }
+            }
+            break;
+        case WorkspaceGlyph::Build:
+            painter.drawRoundedRect(QRectF(4, 4, 16, 16), 3, 3);
+            painter.drawLine(QPointF(8, 12), QPointF(16, 12));
+            painter.drawLine(QPointF(12, 8), QPointF(12, 16));
+            break;
+        case WorkspaceGlyph::Discover: {
+            painter.drawEllipse(QRectF(3, 3, 18, 18));
+            const QPolygonF needle(QList<QPointF>{ { 15.8, 8.2 }, { 13.6, 13.6 }, { 8.2, 15.8 }, { 10.4, 10.4 } });
+            painter.drawPolygon(needle);
+            break;
+        }
+        case WorkspaceGlyph::News:
+            painter.drawRoundedRect(QRectF(4, 4, 16, 16), 2.5, 2.5);
+            for (qreal y : { 8.0, 12.0, 16.0 }) {
+                painter.drawLine(QPointF(8, y), QPointF(y == 16 ? 13.5 : 16, y));
+            }
+            break;
+        case WorkspaceGlyph::Settings:
+            for (qreal y : { 6.0, 12.0, 18.0 }) {
+                const qreal knob = y == 12 ? 15 : 9;
+                painter.drawLine(QPointF(4, y), QPointF(knob - 2, y));
+                painter.drawLine(QPointF(knob + 2, y), QPointF(20, y));
+                painter.drawEllipse(QRectF(knob - 2, y - 2, 4, 4));
+            }
+            break;
+        case WorkspaceGlyph::Locations: {
+            QPainterPath folder;
+            folder.moveTo(4, 7);
+            folder.lineTo(10, 7);
+            folder.lineTo(12, 9);
+            folder.lineTo(20, 9);
+            folder.lineTo(20, 18);
+            folder.lineTo(4, 18);
+            folder.closeSubpath();
+            painter.drawPath(folder);
+            break;
+        }
+        case WorkspaceGlyph::Commands:
+            for (qreal x : { 6.0, 12.0, 18.0 }) {
+                painter.drawEllipse(QRectF(x - 0.8, 11.2, 1.6, 1.6));
+            }
+            break;
+    }
+    return QIcon(image);
+}
+
 QString profileInUseFilter(const QString& profile, bool used)
 {
     if (used) {
@@ -210,29 +274,28 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
     {
         connect(ui->instanceToolBar, &QToolBar::orientationChanged, this, &MainWindow::updateInstanceToolBarOrientation);
 
-        // FIXME: why doesn't this work when done in the UI file?
-        ui->instanceToolBar->setMinimumWidth(205);
 
         // if you try to add a widget to a toolbar in a .ui file
         // qt designer will delete it when you save the file >:(
         // HACK: the toolbar interferes with the sizing for some reason
         auto* infoWidget = new QWidget(this);
-        auto* infoLayout = new QVBoxLayout(infoWidget);
-        infoLayout->setContentsMargins(6, 11, 6, 8);
+        auto* infoLayout = new QHBoxLayout(infoWidget);
+        infoLayout->setContentsMargins(8, 4, 8, 4);
         infoLayout->setSpacing(7);
 
         m_changeIconButton = new QToolButton(infoWidget);
         m_changeIconButton->setObjectName(QStringLiteral("changeIconButton"));
-        m_changeIconButton->setIconSize({ 56, 56 });
+        m_changeIconButton->setIconSize({ 24, 24 });
         m_changeIconButton->setAutoRaise(true);
         updateInstanceToolIcon("default");
-        m_changeIconButton->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        m_changeIconButton->setSizePolicy(QSizePolicy::Fixed, QSizePolicy::Fixed);
         connect(m_changeIconButton, &QToolButton::clicked, this, &MainWindow::on_actionChangeInstIcon_triggered);
         infoLayout->addWidget(m_changeIconButton);
 
         m_nameLabel = new EditableLabel(infoWidget);
         m_nameLabel->setObjectName(QStringLiteral("nameLabel"));
-        m_nameLabel->setText(tr("No Instance Selected"));
+        m_nameLabel->setMinimumWidth(152);
+        m_nameLabel->setText(tr("Choose an instance"));
         connect(m_nameLabel, &EditableLabel::textChanged, this, [this](const QString& newName) {
             if (m_selectedInstance == nullptr) {
                 return;
@@ -255,6 +318,11 @@ MainWindow::MainWindow(QWidget* parent) : QMainWindow(parent), ui(new Ui::MainWi
         Q_ASSERT(m_instanceInfoWidget != nullptr);
 
         m_instanceToolBarTopSeparator = ui->instanceToolBar->insertSeparator(ui->actionLaunchInstance);
+        ui->instanceToolBar->layout()->setSpacing(8);
+        addToolBar(Qt::BottomToolBarArea, ui->instanceToolBar);
+        ui->instanceToolBar->setAllowedAreas(Qt::BottomToolBarArea);
+        ui->instanceToolBar->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
+        updateInstanceToolBarOrientation(Qt::Horizontal);
     }
 
     // set the menu for the folders help, accounts, and export tool buttons
@@ -474,31 +542,31 @@ void MainWindow::retranslateUi()
         m_statusLeft->setText(m_selectedInstance->getStatusbarDescription());
     } else {
         m_statusLeft->setText(tr("No instance selected"));
-        m_nameLabel->setText(tr("No Instance Selected"));
+        m_nameLabel->setText(tr("Choose an instance"));
     }
 
     ui->retranslateUi(this);
-    m_libraryTitle->setText(tr("Library"));
-    m_heroTitle->setText(tr("Minecraft Java Edition"));
-    m_librarySearch->setPlaceholderText(tr("Search instances"));
+    m_libraryTitle->setText(tr("Play space"));
+    m_heroTitle->setText(tr("Minecraft: Java Edition"));
+    m_librarySearch->setPlaceholderText(tr("Find an instance"));
 #ifndef QT_NO_ACCESSIBILITY
-    m_librarySearch->setAccessibleName(tr("Search instances"));
+    m_librarySearch->setAccessibleName(tr("Find an instance"));
     m_libraryCount->setAccessibleName(tr("Instance count"));
 #endif
-    m_browseModpacks->setText(tr("Browse modpacks"));
+    m_browseModpacks->setText(tr("Discover"));
     m_libraryButton->setText(tr("Library"));
-    m_createNavigation->setText(tr("New instance"));
-    m_releaseNavigation->setText(tr("News && updates"));
+    m_createNavigation->setText(tr("Build"));
+    m_releaseNavigation->setText(tr("What’s new"));
     ui->actionMoreNews->setText(tr("News && updates"));
     ui->actionCheckUpdate->setText(tr("Check for updates"));
     ui->actionEditInstance->setText(tr("Manage instance"));
     ui->actionKillInstance->setText(tr("Stop game"));
     m_instanceMoreButton->setText(tr("More actions"));
-    m_newInstanceButton->setText(tr("New instance"));
-    m_settingsButton->setText(tr("Settings"));
-    m_foldersButton->setText(tr("Folders"));
-    m_moreButton->setText(tr("Help && tools"));
-    for (auto* button : m_libraryRail->findChildren<QToolButton*>(QString(), Qt::FindDirectChildrenOnly)) {
+    m_newInstanceButton->setText(tr("Create instance"));
+    m_settingsButton->setText(tr("Preferences"));
+    m_foldersButton->setText(tr("Locations"));
+    m_moreButton->setText(tr("Commands"));
+    for (auto* button : m_workspaceBar->findChildren<QToolButton*>(QString(), Qt::FindDirectChildrenOnly)) {
         const auto label = QString(button->text()).replace("&&", "&");
         button->setToolTip(label);
 #ifndef QT_NO_ACCESSIBILITY
@@ -530,13 +598,16 @@ void MainWindow::retranslateUi()
 
 void MainWindow::setupLibrary()
 {
-    auto* rail = m_libraryRail = new QWidget(ui->centralWidget);
-    rail->setObjectName("libraryRail");
-    rail->setFixedWidth(202);
-    auto* navigation = new QVBoxLayout(rail);
-    navigation->setContentsMargins(14, 20, 14, 16);
-    navigation->setSpacing(6);
-    ui->horizontalLayout->addWidget(rail);
+    auto* shell = new QVBoxLayout;
+    shell->setContentsMargins(0, 0, 0, 0);
+    shell->setSpacing(0);
+    ui->horizontalLayout->addLayout(shell, 1);
+    auto* rail = m_workspaceBar = new QWidget(ui->centralWidget);
+    rail->setObjectName("workspaceBar");
+    auto* navigation = new QHBoxLayout(rail);
+    navigation->setContentsMargins(24, 8, 24, 8);
+    navigation->setSpacing(8);
+    shell->addWidget(rail);
 
     auto* brand = new QWidget(rail);
     auto* brandLayout = new QHBoxLayout(brand);
@@ -550,7 +621,7 @@ void MainWindow::setupLibrary()
     m_libraryWordmark = name;
     brandLayout->addWidget(name, 1);
     navigation->addWidget(brand);
-    navigation->addSpacing(22);
+    navigation->addSpacing(16);
 
     const auto railButton = [rail, navigation](const char* name, const QIcon& icon, QAction* action = nullptr) {
         auto* button = new QToolButton(rail);
@@ -559,7 +630,7 @@ void MainWindow::setupLibrary()
         button->setToolButtonStyle(Qt::ToolButtonTextBesideIcon);
         button->setFocusPolicy(Qt::StrongFocus);
         button->setIconSize({ 17, 17 });
-        button->setSizePolicy(QSizePolicy::Expanding, QSizePolicy::Fixed);
+        button->setSizePolicy(QSizePolicy::Minimum, QSizePolicy::Fixed);
         if (action) {
             button->setDefaultAction(action);
         }
@@ -570,10 +641,10 @@ void MainWindow::setupLibrary()
         return button;
     };
 
-    m_browseModpacks = new QAction(QIcon(":/backgrounds/compass.svg"), QString(), this);
+    m_browseModpacks = new QAction(workspaceIcon(WorkspaceGlyph::Discover), QString(), this);
     connect(m_browseModpacks, &QAction::triggered, this, [this] { addInstance({}, {}, true); });
 
-    m_libraryButton = railButton("libraryHome", QIcon::fromTheme("centralmods"));
+    m_libraryButton = railButton("libraryHome", workspaceIcon(WorkspaceGlyph::Library));
     connect(m_libraryButton, &QToolButton::clicked, this, [this] {
         showLibrary();
         if (m_workspaces->currentWidget() != m_libraryPage) {
@@ -582,14 +653,16 @@ void MainWindow::setupLibrary()
         m_librarySearch->clear();
         view->setFocus();
     });
+    ui->actionAddInstance->setIcon(workspaceIcon(WorkspaceGlyph::Build));
     m_createNavigation = railButton("libraryCreate", {}, ui->actionAddInstance);
     m_browseNavigation = railButton("libraryBrowse", {}, m_browseModpacks);
     navigation->addStretch();
-    m_releaseNavigation = railButton("libraryReleases", QIcon::fromTheme("news"));
+    m_releaseNavigation = railButton("libraryReleases", workspaceIcon(WorkspaceGlyph::News));
     connect(m_releaseNavigation, &QToolButton::clicked, this, &MainWindow::showReleaseWorkspace);
-    m_foldersButton = railButton("libraryFolders", QIcon::fromTheme("viewfolder"));
+    m_foldersButton = railButton("libraryFolders", workspaceIcon(WorkspaceGlyph::Locations));
     m_foldersButton->setMenu(ui->foldersMenu);
     m_foldersButton->setPopupMode(QToolButton::InstantPopup);
+    ui->actionSettings->setIcon(workspaceIcon(WorkspaceGlyph::Settings));
     m_settingsButton = railButton("librarySettings", {}, ui->actionSettings);
 
     auto* moreMenu = new QMenu(this);
@@ -600,13 +673,13 @@ void MainWindow::setupLibrary()
     if (qgetenv("XDG_CURRENT_DESKTOP") == "gamescope") {
         moreMenu->addAction(ui->actionCloseWindow);
     }
-    m_moreButton = railButton("libraryMore", QIcon::fromTheme("help"));
+    m_moreButton = railButton("libraryMore", workspaceIcon(WorkspaceGlyph::Commands));
     m_moreButton->setMenu(moreMenu);
     m_moreButton->setPopupMode(QToolButton::InstantPopup);
 
     m_workspaces = new QStackedWidget(ui->centralWidget);
     m_workspaces->setObjectName("embervaleWorkspaces");
-    ui->horizontalLayout->addWidget(m_workspaces, 1);
+    shell->addWidget(m_workspaces, 1);
     m_libraryPage = new QWidget(m_workspaces);
     auto* content = m_libraryPage;
     content->setObjectName("libraryContent");
@@ -2028,16 +2101,15 @@ void MainWindow::resizeEvent(QResizeEvent* event)
 
 void MainWindow::updateLibraryLayout()
 {
-    if (!m_libraryRail || !m_libraryBanner) {
+    if (!m_workspaceBar || !m_libraryBanner) {
         return;
     }
-    const bool compact = width() < 1080;
-    if (m_compactLibraryRail != compact) {
-        m_compactLibraryRail = compact;
-        m_libraryRail->setFixedWidth(compact ? 64 : 202);
+    const bool compact = width() < 1100;
+    if (m_compactWorkspaceBar != compact) {
+        m_compactWorkspaceBar = compact;
         m_libraryWordmark->setVisible(!compact);
-        m_libraryRail->layout()->setContentsMargins(compact ? 8 : 14, 20, compact ? 8 : 14, 16);
-        for (auto* button : m_libraryRail->findChildren<QToolButton*>(QString(), Qt::FindDirectChildrenOnly)) {
+        m_workspaceBar->layout()->setContentsMargins(compact ? 12 : 24, 8, compact ? 12 : 24, 8);
+        for (auto* button : m_workspaceBar->findChildren<QToolButton*>(QString(), Qt::FindDirectChildrenOnly)) {
             button->setToolButtonStyle(compact ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
         }
         m_libraryAccounts->setToolButtonStyle(compact ? Qt::ToolButtonIconOnly : Qt::ToolButtonTextBesideIcon);
@@ -2130,6 +2202,7 @@ void MainWindow::instanceChanged(const QModelIndex& current, [[maybe_unused]] co
         ui->actionLaunchInstance->setEnabled(m_selectedInstance->canLaunch());
 
         ui->actionKillInstance->setEnabled(m_selectedInstance->isRunning());
+        ui->actionKillInstance->setVisible(m_selectedInstance->isRunning());
         ui->actionExportInstance->setEnabled(m_selectedInstance->canExport());
         m_nameLabel->setText(m_selectedInstance->name());
         m_statusLeft->setText(m_selectedInstance->getStatusbarDescription());
@@ -2178,7 +2251,7 @@ void MainWindow::selectionBad()
     ui->instanceToolBar->setEnabled(false);
     setInstanceActionsEnabled(false);
     updateLaunchButton();
-    m_nameLabel->setText(tr("No Instance Selected"));
+    m_nameLabel->setText(tr("Choose an instance"));
     updateInstanceToolIcon("default");
 
     // ...and then see if we can enable the previously selected instance
@@ -2236,6 +2309,7 @@ void MainWindow::setInstanceActionsEnabled(bool enabled)
 {
     ui->actionLaunchInstance->setEnabled(enabled);
     ui->actionKillInstance->setEnabled(enabled);
+    ui->actionKillInstance->setVisible(enabled && m_selectedInstance && m_selectedInstance->isRunning());
     ui->actionRenameInstance->setEnabled(enabled);
     ui->actionChangeInstIcon->setEnabled(enabled);
     ui->actionEditInstance->setEnabled(enabled);
@@ -2258,15 +2332,7 @@ void MainWindow::updateInstanceToolBarOrientation(Qt::Orientation orientation)
     ui->instanceToolBar->removeAction(ui->actionRenameInstance);
     ui->instanceToolBar->removeAction(ui->actionChangeInstIcon);
 
-    if (orientation == Qt::Vertical) {
-        m_instanceInfoWidget->setVisible(true);
-    } else {
-        m_instanceInfoWidget->setVisible(false);
-        ui->instanceToolBar->insertActionBefore(m_instanceToolBarTopSeparator, ui->actionRenameInstance);
-        ui->instanceToolBar->insertActionBefore(m_instanceToolBarTopSeparator, ui->actionChangeInstIcon);
-    }
-    // HACK: sync size (no, I don't know why this works)
-    ui->instanceToolBar->resize(0, 0);
+    m_instanceInfoWidget->setVisible(orientation == Qt::Horizontal);
 }
 
 void MainWindow::handleInstanceRename(const QString& before, const QString& after)

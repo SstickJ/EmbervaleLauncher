@@ -64,7 +64,7 @@
    </item>
    <item>
     <widget class="QLabel" name="supportedLaunchers">
-     <property name="text"><string>Supported archives include exports from CurseForge, Modrinth, Technic, Prism Launcher, PolyMC, and MultiMC.</string></property>
+     <property name="text"><string>Import a portable launcher archive, a CurseForge or Technic export, or a Modrinth pack.</string></property>
      <property name="wordWrap"><bool>true</bool></property>
     </widget>
    </item>

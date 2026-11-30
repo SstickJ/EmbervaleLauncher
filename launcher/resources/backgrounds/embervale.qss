@@ -1,12 +1,12 @@
 QMainWindow#MainWindow, QWidget#libraryContent {
     background: palette(window);
 }
-QWidget#libraryRail, QToolBar, QStatusBar {
+QWidget#workspaceBar, QToolBar, QStatusBar {
     background: palette(base);
     border: none;
 }
-QWidget#libraryRail {
-    border-right: 1px solid palette(mid);
+QWidget#workspaceBar {
+    border-bottom: 1px solid palette(mid);
 }
 QStatusBar {
     border-top: 1px solid palette(mid);
@@ -34,9 +34,9 @@ QAbstractItemView#libraryGrid {
     border: none;
 }
 QToolBar#instanceToolBar {
-    border-left: 1px solid palette(mid);
-    padding: 12px;
-    spacing: 7px;
+    border-top: 1px solid palette(mid);
+    padding: 8px 16px;
+    spacing: 8px;
 }
 QToolBar::separator {
     background: palette(mid);
@@ -130,8 +130,9 @@ QToolButton[libraryNav="true"] {
     border-radius: 8px;
     color: palette(window-text);
     font-size: 13px;
-    min-height: 31px;
-    padding: 3px 10px;
+    min-width: 30px;
+    min-height: 36px;
+    padding: 4px 8px;
     text-align: left;
 }
 QToolButton[libraryNav="true"]:hover:enabled, QToolButton[libraryNav="true"]:pressed:enabled {
@@ -147,8 +148,8 @@ QToolButton[libraryNav="true"]:focus:enabled, QToolBar#instanceToolBar QToolButt
 }
 QToolButton#libraryAccounts, QToolButton#libraryPrimary {
     font-size: 13px;
-    min-height: 23px;
-    padding: 5px 13px;
+    min-height: 32px;
+    padding: 6px 16px;
 }
 QToolButton#libraryPrimary {
     font-weight: 700;

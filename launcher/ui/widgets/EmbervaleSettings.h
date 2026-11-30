@@ -11,6 +11,7 @@ class BasePageProvider;
 class QBoxLayout;
 class QLabel;
 class QLayout;
+class QLineEdit;
 class QPushButton;
 class QStackedWidget;
 class QToolButton;
@@ -56,7 +57,8 @@ class EmbervaleSettings final : public QWidget, public BasePageContainer {
 
     void buildLayout();
     void showPage(BasePage* page);
-    void selectGroup(int group);
+    void showDirectory();
+    QString pageTitle(const BasePage* page) const;
     void updateNavigation();
     void retranslate();
     QStringList groupNames() const;
@@ -69,12 +71,16 @@ class EmbervaleSettings final : public QWidget, public BasePageContainer {
     bool m_titleOverride = false;
     QList<Entry> m_entries;
     QList<QLabel*> m_groups;
+    QList<QWidget*> m_groupPanels;
     QList<QBoxLayout*> m_groupLinks;
     QStackedWidget* m_stack = nullptr;
     QBoxLayout* m_groupRow = nullptr;
     QBoxLayout* m_footer = nullptr;
     QLabel* m_title = nullptr;
     QLabel* m_pageTitle = nullptr;
+    QLabel* m_noResults = nullptr;
+    QLineEdit* m_search = nullptr;
+    QPushButton* m_directoryBack = nullptr;
     QPushButton* m_help = nullptr;
     QPushButton* m_cancel = nullptr;
     QPushButton* m_save = nullptr;

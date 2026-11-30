@@ -1,14 +1,25 @@
 # Embervale Launcher
 
-Embervale is an independent Minecraft Java Edition launcher based on Prism Launcher. Open **New instance** to create a fresh installation or switch to **Import archive**. **Browse modpacks** has tabs for Modrinth, CurseForge, and the other catalogs. The same window contains the library, launcher settings, instance management, logs, and release notes. Search filters the library by instance name or group.
+Embervale is an independent Minecraft Java Edition launcher based on Prism Launcher. Open **Build** to create a fresh installation or switch to **Import archive**. **Discover** has tabs for Modrinth, CurseForge, and the other catalogs. The same window contains the library, launcher settings, instance management, logs, and release notes. Search filters the library by instance name or group.
 
 Browse modpacks shows pack cards and opens details when you select a result. Expand **Install options** for the name, group, and install location. In **Manage instance → Version**, use the search field to find components and **More actions** for component maintenance, advanced installation, and instance folders. Settings uses a sidebar, with separate panels for storage, mods, and console options under **General**. In **New instance**, use the version and mod loader controls, then expand **Instance options** to change the group, storage location, or template. Change between **Embervale Dark** and **Embervale Light**, or turn off animations, in **Settings → Launcher → Appearance**.
+
+## Screen map
+
+| Screen | What you can do there |
+| --- | --- |
+| **Library → Play space** | Find and group instances. Use the selection strip to launch, manage, rename, duplicate, export, remove, or open an instance folder. |
+| **Build** | Create a vanilla or modded instance, choose a Minecraft version and loader, or import an archive or FTB App instance. |
+| **Discover** | Pick a catalog, search for a modpack, and open its details to choose a release before adding it to the library. |
+| **Manage instance → All sections** | Change the runtime and loaders, manage mods and packs, work with worlds and servers, and view live or saved logs. |
+| **Preferences** | Search for launcher settings, Java runtimes, game defaults, appearance, player accounts, or service connections. |
+| **Locations, Commands, and What’s new** | Open launcher folders, find secondary commands, and read Embervale releases. |
 
 ## Run on Windows
 
 Download the portable Windows x64 ZIP from Releases. Extract the whole ZIP into a writable folder and open `embervalelauncher.exe`. Keep `portable.txt` and the bundled files alongside the executable. Portable mode stores launcher data in that folder. [Embervale releases](https://github.com/SstickJ/EmbervaleLauncher/releases)
 
-Open **News & updates** to read release notes and check the installed version against the latest Embervale release. Use the download button to get the new ZIP.
+Open **What’s new** to read release notes and check the installed version against the latest Embervale release. Use the download button to get the new ZIP.
 
 ## Online services
 

@@ -34,98 +34,102 @@
  */
 
 #include "AboutDialog.h"
-#include <QIcon>
+
+#include <QFile>
+#include <QLabel>
+#include <QPushButton>
+#include <QTextBrowser>
+#include <QVBoxLayout>
+
 #include "Application.h"
 #include "BuildConfig.h"
 #include "Markdown.h"
 #include "StringUtils.h"
-#include "ui_AboutDialog.h"
+#include "ui/themes/EmbervaleMotion.h"
 
-#include <net/NetJob.h>
-
-namespace {
-QString getCreditsHtml()
+AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent)
 {
-    QFile dataFile(":/documents/credits.html");
-    if (!dataFile.open(QIODevice::ReadOnly)) {
-        qWarning() << "Failed to open file" << dataFile.fileName() << "for reading:" << dataFile.errorString();
-        return {};
+    setWindowTitle(tr("Embervale information"));
+    resize(512, 332);
+    auto* layout = new QVBoxLayout(this);
+    layout->setContentsMargins(24, 24, 24, 24);
+    layout->setSpacing(16);
+
+    auto* header = new QHBoxLayout;
+    header->setSpacing(16);
+    auto* mark = new QLabel(this);
+    mark->setPixmap(APPLICATION->logo().pixmap(56));
+    header->addWidget(mark);
+    auto* identity = new QVBoxLayout;
+    auto* title = new QLabel(BuildConfig.LAUNCHER_DISPLAYNAME, this);
+    title->setStyleSheet("font-size: 26px; font-weight: 700;");
+    identity->addWidget(title);
+    auto* version = new QLabel(tr("Version %1").arg(BuildConfig.printableVersionString()), this);
+    identity->addWidget(version);
+    header->addLayout(identity, 1);
+    layout->addLayout(header);
+
+    QStringList buildDetails;
+    if (!BuildConfig.BUILD_PLATFORM.isEmpty()) {
+        buildDetails.append(tr("Platform %1").arg(BuildConfig.BUILD_PLATFORM));
     }
-    QString fileContent = QString::fromUtf8(dataFile.readAll());
-    dataFile.close();
-
-    return fileContent.arg(QObject::tr("%1 Developers").arg(BuildConfig.LAUNCHER_DISPLAYNAME), QObject::tr("MultiMC Developers"),
-                           QObject::tr("With special thanks to"));
-}
-
-QString getLicenseHtml()
-{
-    QFile dataFile(":/documents/COPYING.md");
-    if (dataFile.open(QIODevice::ReadOnly)) {
-        QString output = markdownToHTML(dataFile.readAll());
-        dataFile.close();
-        return output;
-    } else {
-        qWarning() << "Failed to open file" << dataFile.fileName() << "for reading:" << dataFile.errorString();
-        return QString();
+    if (!BuildConfig.GIT_COMMIT.isEmpty()) {
+        buildDetails.append(tr("Revision %1").arg(BuildConfig.GIT_COMMIT));
     }
+    if (!BuildConfig.BUILD_DATE.isEmpty()) {
+        buildDetails.append(tr("Built %1").arg(BuildConfig.BUILD_DATE));
+    }
+    if (!BuildConfig.VERSION_CHANNEL.isEmpty()) {
+        buildDetails.append(tr("Channel %1").arg(BuildConfig.VERSION_CHANNEL));
+    }
+    if (!buildDetails.isEmpty()) {
+        auto* details = new QLabel(buildDetails.join(QLatin1Char('\n')), this);
+        details->setWordWrap(true);
+        details->setTextInteractionFlags(Qt::TextSelectableByKeyboard | Qt::TextSelectableByMouse);
+        layout->addWidget(details);
+    }
+
+    auto* source = new QLabel(tr("<a href=\"%1\">Source and releases</a>").arg(BuildConfig.LAUNCHER_GIT.toHtmlEscaped()), this);
+    source->setOpenExternalLinks(true);
+    source->setTextInteractionFlags(Qt::LinksAccessibleByKeyboard | Qt::LinksAccessibleByMouse);
+    layout->addWidget(source);
+
+    auto* notices = new QTextBrowser(this);
+    notices->setOpenExternalLinks(true);
+    notices->setMinimumHeight(160);
+    QFile license(":/documents/COPYING.md");
+    const auto terms = license.open(QIODevice::ReadOnly) ? StringUtils::htmlListPatch(markdownToHTML(license.readAll())) : QString();
+    notices->setHtml(QStringLiteral("<p>%1</p>%2").arg(BuildConfig.LAUNCHER_COPYRIGHT.toHtmlEscaped(), terms));
+    notices->hide();
+    layout->addWidget(notices, 1);
+    layout->addStretch();
+
+    auto* actions = new QHBoxLayout;
+    actions->setSpacing(8);
+    auto* legal = new QPushButton(tr("Legal information"), this);
+    legal->setCheckable(true);
+    auto* framework = new QPushButton(tr("Qt information"), this);
+    auto* closeButton = new QPushButton(tr("Done"), this);
+    for (auto* button : { legal, framework, closeButton }) {
+        button->setMinimumHeight(44);
+    }
+    closeButton->setProperty("embervalePrimary", true);
+    closeButton->setDefault(true);
+    actions->addWidget(legal);
+    actions->addWidget(framework);
+    actions->addStretch();
+    actions->addWidget(closeButton);
+    layout->addLayout(actions);
+
+    connect(legal, &QPushButton::toggled, this, [this, notices](bool open) {
+        notices->setVisible(open);
+        if (open) {
+            resize(width(), qMax(height(), 480));
+            EmbervaleMotion::reveal(notices);
+        }
+    });
+    connect(framework, &QPushButton::clicked, APPLICATION, &QApplication::aboutQt);
+    connect(closeButton, &QPushButton::clicked, this, &QDialog::accept);
 }
 
-}  // namespace
-
-AboutDialog::AboutDialog(QWidget* parent) : QDialog(parent), ui(new Ui::AboutDialog)
-{
-    ui->setupUi(this);
-
-    QString launcherName = BuildConfig.LAUNCHER_DISPLAYNAME;
-
-    setWindowTitle(tr("About %1").arg(launcherName));
-
-    QString chtml = getCreditsHtml();
-    ui->creditsText->setHtml(StringUtils::htmlListPatch(chtml));
-
-    QString lhtml = getLicenseHtml();
-    ui->licenseText->setHtml(StringUtils::htmlListPatch(lhtml));
-
-    ui->urlLabel->setOpenExternalLinks(true);
-
-    ui->icon->setPixmap(APPLICATION->logo().pixmap(64));
-    ui->title->setText(launcherName);
-
-    ui->versionLabel->setText(BuildConfig.printableVersionString());
-
-    if (!BuildConfig.BUILD_PLATFORM.isEmpty())
-        ui->platformLabel->setText(tr("Platform") + ": " + BuildConfig.BUILD_PLATFORM);
-    else
-        ui->platformLabel->setVisible(false);
-
-    if (!BuildConfig.GIT_COMMIT.isEmpty())
-        ui->commitLabel->setText(tr("Commit: %1").arg(BuildConfig.GIT_COMMIT));
-    else
-        ui->commitLabel->setVisible(false);
-
-    if (!BuildConfig.BUILD_DATE.isEmpty())
-        ui->buildDateLabel->setText(tr("Build date: %1").arg(BuildConfig.BUILD_DATE));
-    else
-        ui->buildDateLabel->setVisible(false);
-
-    if (!BuildConfig.VERSION_CHANNEL.isEmpty())
-        ui->channelLabel->setText(tr("Channel") + ": " + BuildConfig.VERSION_CHANNEL);
-    else
-        ui->channelLabel->setVisible(false);
-
-    ui->urlLabel->setText(
-        tr("<a href=\"%1\">Embervale on GitHub</a> · Based on <a href=\"%2\">Prism Launcher</a>")
-            .arg(BuildConfig.LAUNCHER_GIT.toHtmlEscaped(), "https://github.com/PrismLauncher/PrismLauncher"));
-
-    ui->copyLabel->setText(BuildConfig.LAUNCHER_COPYRIGHT);
-
-    connect(ui->closeButton, &QPushButton::clicked, this, &AboutDialog::close);
-
-    connect(ui->aboutQt, &QPushButton::clicked, APPLICATION, &QApplication::aboutQt);
-}
-
-AboutDialog::~AboutDialog()
-{
-    delete ui;
-}
+AboutDialog::~AboutDialog() = default;

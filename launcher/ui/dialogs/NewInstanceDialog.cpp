@@ -72,6 +72,7 @@
 #include <QScrollArea>
 #include <QSignalBlocker>
 #include <QSplitter>
+#include <QStackedWidget>
 #include <QStyledItemDelegate>
 #include <QTabBar>
 #include <QTextBrowser>
@@ -214,7 +215,7 @@ void arrangeCatalog(QWidget* page)
     auto* bar = new QHBoxLayout;
     bar->setSpacing(9);
     search->setClearButtonEnabled(true);
-    search->setPlaceholderText(NewInstanceDialog::tr("Search modpacks"));
+    search->setPlaceholderText(NewInstanceDialog::tr("Find a modpack"));
     bar->addWidget(search, 1);
     if (sort) {
         bar->addWidget(sort);
@@ -223,8 +224,11 @@ void arrangeCatalog(QWidget* page)
         filterButton->setText(NewInstanceDialog::tr("Filters"));
         bar->addWidget(filterButton);
     }
-    catalogLayout->addLayout(bar);
-
+    auto* resultsPage = new QWidget(catalog);
+    auto* resultsLayout = new QVBoxLayout(resultsPage);
+    resultsLayout->setContentsMargins(0, 0, 0, 0);
+    resultsLayout->setSpacing(16);
+    resultsLayout->addLayout(bar);
     auto* body = new QHBoxLayout;
     body->setSpacing(14);
     if (filters) {
@@ -236,11 +240,13 @@ void arrangeCatalog(QWidget* page)
 
     auto* details = new QFrame(catalog);
     details->setObjectName("catalogDetails");
-    details->setMinimumWidth(214);
-    details->setMaximumWidth(410);
     auto* detailsLayout = new QVBoxLayout(details);
     detailsLayout->setContentsMargins(14, 13, 14, 13);
     detailsLayout->setSpacing(8);
+    auto* returnToResults = new QPushButton(NewInstanceDialog::tr("Back to results"), details);
+    returnToResults->setMinimumHeight(44);
+    returnToResults->setAutoDefault(false);
+    detailsLayout->addWidget(returnToResults, 0, Qt::AlignLeading);
     auto* heading = new QLabel(details);
     heading->setObjectName("catalogPackTitle");
     heading->setTextFormat(Qt::PlainText);
@@ -254,8 +260,15 @@ void arrangeCatalog(QWidget* page)
     versions->setSizeAdjustPolicy(QComboBox::AdjustToMinimumContentsLengthWithIcon);
     detailsLayout->addWidget(versionLabel);
     detailsLayout->addWidget(versions);
-    body->addWidget(details, 1);
-    catalogLayout->addLayout(body, 1);
+    resultsLayout->addLayout(body, 1);
+    auto* stages = new QStackedWidget(catalog);
+    stages->addWidget(resultsPage);
+    stages->addWidget(details);
+    catalogLayout->addWidget(stages, 1);
+    QObject::connect(returnToResults, &QPushButton::clicked, results, [results] {
+        results->selectionModel()->clear();
+        results->setFocus(Qt::OtherFocusReason);
+    });
     if (providerSplitter) {
         providerSplitter->hide();
     }
@@ -267,13 +280,24 @@ void arrangeCatalog(QWidget* page)
         grid->setRowStretch(row, 1);
     }
 
-    const auto showDetails = [details, heading](const QModelIndex& current) {
+    const auto openDetails = [stages, details, heading, returnToResults](const QModelIndex& current) {
+        if (!current.isValid()) {
+            return;
+        }
         heading->setText(catalogTitle(current));
-        details->setVisible(current.isValid());
+        stages->setCurrentWidget(details);
+        returnToResults->setFocus(Qt::OtherFocusReason);
         EmbervaleMotion::reveal(details);
     };
-    QObject::connect(results->selectionModel(), &QItemSelectionModel::currentChanged, details, showDetails);
-    showDetails(results->currentIndex());
+    QObject::connect(results, &QAbstractItemView::clicked, details, openDetails);
+    QObject::connect(results, &QAbstractItemView::activated, details, openDetails);
+    QObject::connect(results->selectionModel(), &QItemSelectionModel::currentChanged, details,
+                     [stages, resultsPage, heading](const QModelIndex& current) {
+                         heading->setText(catalogTitle(current));
+                         if (!current.isValid()) {
+                             stages->setCurrentWidget(resultsPage);
+                         }
+                     });
 }
 
 class CurseForgeSetupPage final : public QWidget, public BasePage {
@@ -439,7 +463,7 @@ NewInstanceDialog::NewInstanceDialog(const QString& initialGroup,
     // See: https://stackoverflow.com/questions/24556831/qbuttonbox-set-default-button
     okButton->setDefault(true);
     okButton->setAutoDefault(true);
-    okButton->setText(m_workflow == Workflow::Browse ? tr("Install modpack") : tr("Create instance"));
+    okButton->setText(m_workflow == Workflow::Browse ? tr("Add to library") : tr("Create instance"));
     connect(okButton, &QPushButton::clicked, this, &NewInstanceDialog::accept);
 
     auto* cancelButton = m_buttons->button(QDialogButtonBox::Cancel);
@@ -785,7 +809,7 @@ QList<BasePage*> NewInstanceDialog::getPages()
 
 QString NewInstanceDialog::dialogTitle()
 {
-    return m_workflow == Workflow::Browse ? tr("Browse modpacks") : tr("New instance");
+    return m_workflow == Workflow::Browse ? tr("Discover modpacks") : tr("New instance");
 }
 
 NewInstanceDialog::~NewInstanceDialog()
