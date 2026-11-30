@@ -27,7 +27,7 @@
     <item>
      <widget class="VersionListView" name="listView">
       <property name="alternatingRowColors">
-       <bool>true</bool>
+       <bool>false</bool>
       </property>
       <property name="rootIsDecorated">
        <bool>false</bool>
@@ -47,7 +47,7 @@
   </widget>
   <action name="actionSetDefault">
    <property name="text">
-    <string>&amp;Set Default</string>
+    <string>&amp;Set as default</string>
    </property>
   </action>
   <action name="actionNoDefault">
@@ -55,15 +55,15 @@
     <bool>true</bool>
    </property>
    <property name="text">
-    <string>&amp;No Default</string>
+    <string>&amp;Skip automatic account selection</string>
    </property>
   </action>
   <action name="actionManageSkins">
    <property name="text">
-    <string>&amp;Manage Skins</string>
+    <string>&amp;Manage skins</string>
    </property>
    <property name="toolTip">
-    <string>Manage Skins</string>
+    <string>Manage skins</string>
    </property>
   </action>
   <action name="actionAddMicrosoft">
@@ -73,7 +73,7 @@
   </action>
   <action name="actionAddOffline">
    <property name="text">
-    <string>Add &amp;Offline</string>
+    <string>Add &amp;offline account</string>
    </property>
   </action>
   <action name="actionRefresh">

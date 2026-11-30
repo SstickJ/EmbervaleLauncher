@@ -57,7 +57,7 @@ EmbervaleSettings::EmbervaleSettings(BasePageProvider* provider, QString initial
         widget->setParent(m_stack, Qt::Widget);
         page->setParentContainer(this);
         QWidget* panel = widget;
-        if (m_mode == Mode::Global && page->id() != "launcher-settings") {
+        if (m_mode == Mode::Global && page->id() != "launcher-settings" && page->id() != "external-tools") {
             auto* scroll = new QScrollArea(m_stack);
             scroll->setFrameShape(QFrame::NoFrame);
             scroll->setWidgetResizable(true);
@@ -109,6 +109,13 @@ EmbervaleSettings::EmbervaleSettings(BasePageProvider* provider, QString initial
 void EmbervaleSettings::buildLayout()
 {
     setStyleSheet(QStringLiteral(R"(
+        QFrame[preferenceSurface="true"] {
+            background: palette(base);
+            border: 1px solid palette(mid);
+            border-radius: 12px;
+        }
+        QLabel#preferenceSectionTitle { font-size: 17px; font-weight: 700; }
+        QGroupBox[preferenceBody="true"] { background: transparent; border: none; margin: 0; padding: 0; }
         QLabel#settingsTitle { font-size: 30px; font-weight: 700; }
         QLabel#settingsPageTitle { font-size: 22px; font-weight: 650; }
         QLabel#settingsCategory { color: palette(placeholder-text); font-weight: 650; }

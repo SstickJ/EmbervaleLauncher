@@ -37,6 +37,10 @@
 #include "LanguagePage.h"
 
 #include <QVBoxLayout>
+#include <QCheckBox>
+#include <QLineEdit>
+#include <QTreeView>
+#include "ui/widgets/PreferenceSection.h"
 #include "Application.h"
 #include "settings/SettingsObject.h"
 #include "ui/widgets/LanguageSelectionWidget.h"
@@ -47,7 +51,33 @@ LanguagePage::LanguagePage(QWidget* parent) : QWidget(parent)
     auto layout = new QVBoxLayout(this);
     mainWidget = new LanguageSelectionWidget(this);
     layout->setContentsMargins(0, 0, 0, 0);
-    layout->addWidget(mainWidget);
+    layout->setSpacing(16);
+    auto* languages = PreferenceSection::add(layout, tr("Display language"));
+    auto* filter = new QLineEdit(this);
+    filter->setObjectName("preferenceLanguageSearch");
+    filter->setClearButtonEnabled(true);
+    filter->setPlaceholderText(tr("Find a language"));
+    languages->addWidget(filter);
+    languages->addWidget(mainWidget);
+    if (auto* list = mainWidget->findChild<QTreeView*>("languageView")) {
+        list->setMinimumHeight(210);
+        list->setMaximumHeight(340);
+        const auto search = [list, filter] {
+            const auto query = filter->text().trimmed();
+            const auto* model = list->model();
+            for (int row = 0; row < model->rowCount(); ++row) {
+                const auto name = model->index(row, 0).data().toString();
+                list->setRowHidden(row, {}, !name.contains(query, Qt::CaseInsensitive));
+            }
+        };
+        connect(filter, &QLineEdit::textChanged, list, search);
+        connect(list->model(), &QAbstractItemModel::modelReset, list, search);
+    }
+    auto* formats = PreferenceSection::add(layout, tr("Regional formats"));
+    if (auto* regional = mainWidget->findChild<QCheckBox*>("formatCheckbox")) {
+        formats->addWidget(regional);
+    }
+    layout->addStretch();
     retranslate();
 }
 

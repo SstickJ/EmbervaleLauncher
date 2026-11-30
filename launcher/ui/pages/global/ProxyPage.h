@@ -36,7 +36,6 @@
 
 #pragma once
 
-#include <QAbstractButton>
 #include <QDialog>
 #include <memory>
 
@@ -59,9 +58,6 @@ class ProxyPage : public QWidget, public BasePage {
     QString helpPage() const override { return "Proxy-settings"; }
     bool apply() override;
     void retranslate() override;
-
-   private slots:
-    void proxyGroupChanged(QAbstractButton* button);
 
    private:
     void updateCheckboxStuff();

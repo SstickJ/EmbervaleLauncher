@@ -58,6 +58,7 @@
 #include <QApplication>
 #include <QProcess>
 #include <QScrollArea>
+#include "ui/widgets/PreferenceSection.h"
 #include <QTabWidget>
 #include <QVBoxLayout>
 
@@ -76,9 +77,10 @@ LauncherPage::LauncherPage(QWidget* parent) : QWidget(parent), ui(new Ui::Launch
     ui->setupUi(this);
     m_sections = new QTabWidget(this);
     m_sections->setDocumentMode(true);
+    setStyleSheet("QGroupBox[preferenceBody=\"true\"] { background: transparent; border: none; margin: 0; padding: 0; }");
     ui->scrollArea->hide();
     ui->verticalLayout->addWidget(m_sections);
-    const auto addSection = [this](std::initializer_list<QWidget*> cards) {
+    const auto addSection = [this](std::initializer_list<QGroupBox*> cards) {
         auto* scroll = new QScrollArea(m_sections);
         scroll->setWidgetResizable(true);
         scroll->setFrameShape(QFrame::NoFrame);
@@ -88,7 +90,12 @@ LauncherPage::LauncherPage(QWidget* parent) : QWidget(parent), ui(new Ui::Launch
         stack->setSpacing(14);
         for (auto* card : cards) {
             ui->verticalLayout_8->removeWidget(card);
-            stack->addWidget(card);
+            auto* section = PreferenceSection::add(stack, card->title());
+            card->setProperty("preferenceBody", true);
+            card->layout()->setContentsMargins(0, 0, 0, 0);
+            card->layout()->setSpacing(12);
+            section->addWidget(card);
+            m_settingCards.append(card);
         }
         stack->addStretch();
         scroll->setWidget(contents);
@@ -106,7 +113,7 @@ LauncherPage::LauncherPage(QWidget* parent) : QWidget(parent), ui(new Ui::Launch
 
     loadSettings();
 
-    ui->updateSettingsBox->setHidden(!APPLICATION->updater());
+    ui->updateSettingsBox->parentWidget()->setHidden(!APPLICATION->updater());
 }
 
 LauncherPage::~LauncherPage()
@@ -415,6 +422,11 @@ void LauncherPage::loadSettings()
 void LauncherPage::retranslate()
 {
     ui->retranslateUi(this);
+    for (auto* card : m_settingCards) {
+        auto* heading = card->parentWidget()->findChild<QLabel*>("preferenceSectionTitle", Qt::FindDirectChildrenOnly);
+        heading->setText(QString(card->title()).remove(QLatin1Char('&')));
+        card->setTitle({});
+    }
     m_sections->setTabText(0, tr("Library"));
     m_sections->setTabText(1, tr("Storage"));
     m_sections->setTabText(2, tr("Mods and instances"));

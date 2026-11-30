@@ -2,192 +2,368 @@
 <ui version="4.0">
  <class>ProxyPage</class>
  <widget class="QWidget" name="ProxyPage">
-  <property name="geometry">
-   <rect>
-    <x>0</x>
-    <y>0</y>
-    <width>598</width>
-    <height>617</height>
-   </rect>
-  </property>
-  <property name="sizePolicy">
-   <sizepolicy hsizetype="MinimumExpanding" vsizetype="MinimumExpanding">
-    <horstretch>0</horstretch>
-    <verstretch>0</verstretch>
-   </sizepolicy>
-  </property>
-  <layout class="QVBoxLayout" name="verticalLayout_2">
+  <layout class="QVBoxLayout" name="pageLayout">
    <property name="leftMargin">
     <number>0</number>
    </property>
    <property name="topMargin">
     <number>0</number>
    </property>
+   <property name="rightMargin">
+    <number>0</number>
+   </property>
    <property name="bottomMargin">
     <number>0</number>
    </property>
+   <property name="spacing">
+    <number>16</number>
+   </property>
    <item>
-    <widget class="QLabel" name="proxyPlainTextWarningLabel_2">
-     <property name="text">
-      <string>This only applies to the launcher. Minecraft does not accept proxy settings.</string>
-     </property>
-     <property name="alignment">
-      <set>Qt::AlignLeading|Qt::AlignLeft|Qt::AlignVCenter</set>
-     </property>
-     <property name="wordWrap">
+    <widget class="QFrame" name="proxyModeCard">
+     <property stdset="0" name="preferenceSurface">
       <bool>true</bool>
      </property>
-    </widget>
-   </item>
-   <item>
-    <widget class="QGroupBox" name="proxyTypeBox">
-     <property name="title">
-      <string>Type</string>
-     </property>
-     <layout class="QVBoxLayout" name="verticalLayout_3">
+     <layout class="QVBoxLayout" name="proxyModeCardLayout">
+      <property name="leftMargin">
+       <number>16</number>
+      </property>
+      <property name="topMargin">
+       <number>16</number>
+      </property>
+      <property name="rightMargin">
+       <number>16</number>
+      </property>
+      <property name="bottomMargin">
+       <number>16</number>
+      </property>
+      <property name="spacing">
+       <number>12</number>
+      </property>
       <item>
-       <widget class="QRadioButton" name="proxyDefaultBtn">
-        <property name="toolTip">
-         <string>Uses your system's default proxy settings.</string>
-        </property>
+       <widget class="QLabel" name="proxyModeCardHeading">
         <property name="text">
-         <string>Use s&amp;ystem settings</string>
+         <string>Launcher connection</string>
         </property>
-        <attribute name="buttonGroup">
-         <string notr="true">proxyGroup</string>
-        </attribute>
+        <property stdset="0" name="connectionHeading">
+         <bool>true</bool>
+        </property>
        </widget>
       </item>
       <item>
-       <widget class="QRadioButton" name="proxyNoneBtn">
+       <widget class="QLabel" name="proxyModeCardHint">
         <property name="text">
-         <string>&amp;None</string>
+         <string>Applies to downloads and other launcher requests. The game uses its own network connection.</string>
         </property>
-        <attribute name="buttonGroup">
-         <string notr="true">proxyGroup</string>
-        </attribute>
+        <property stdset="0" name="connectionDetail">
+         <bool>true</bool>
+        </property>
+        <property name="wordWrap">
+         <bool>true</bool>
+        </property>
        </widget>
       </item>
       <item>
-       <widget class="QRadioButton" name="proxySOCKS5Btn">
-        <property name="text">
-         <string>&amp;SOCKS5</string>
+       <layout class="QGridLayout" name="proxyModeChoices">
+        <property name="leftMargin">
+         <number>0</number>
         </property>
-        <attribute name="buttonGroup">
-         <string notr="true">proxyGroup</string>
-        </attribute>
-       </widget>
-      </item>
-      <item>
-       <widget class="QRadioButton" name="proxyHTTPBtn">
-        <property name="text">
-         <string>&amp;HTTP</string>
+        <property name="topMargin">
+         <number>0</number>
         </property>
-        <attribute name="buttonGroup">
-         <string notr="true">proxyGroup</string>
-        </attribute>
-       </widget>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <property name="spacing">
+         <number>10</number>
+        </property>
+        <item row="0" column="0">
+         <widget class="QRadioButton" name="proxyDefaultBtn">
+          <property name="text">
+           <string>Use &amp;system settings</string>
+          </property>
+          <attribute name="buttonGroup">
+           <string notr="true">proxyGroup</string>
+          </attribute>
+         </widget>
+        </item>
+        <item row="0" column="1">
+         <widget class="QRadioButton" name="proxyNoneBtn">
+          <property name="text">
+           <string>&amp;Direct connection</string>
+          </property>
+          <attribute name="buttonGroup">
+           <string notr="true">proxyGroup</string>
+          </attribute>
+         </widget>
+        </item>
+        <item row="1" column="0">
+         <widget class="QRadioButton" name="proxyHTTPBtn">
+          <property name="text">
+           <string>&amp;HTTP proxy</string>
+          </property>
+          <attribute name="buttonGroup">
+           <string notr="true">proxyGroup</string>
+          </attribute>
+         </widget>
+        </item>
+        <item row="1" column="1">
+         <widget class="QRadioButton" name="proxySOCKS5Btn">
+          <property name="text">
+           <string>S&amp;OCKS5 proxy</string>
+          </property>
+          <attribute name="buttonGroup">
+           <string notr="true">proxyGroup</string>
+          </attribute>
+         </widget>
+        </item>
+       </layout>
       </item>
      </layout>
     </widget>
    </item>
    <item>
-    <widget class="QGroupBox" name="proxyAddrBox">
-     <property name="title">
-      <string>&amp;Address and Port</string>
+    <widget class="QFrame" name="proxyAddrBox">
+     <property stdset="0" name="preferenceSurface">
+      <bool>true</bool>
      </property>
-     <layout class="QHBoxLayout" name="horizontalLayout_2">
+     <layout class="QVBoxLayout" name="proxyAddrBoxLayout">
+      <property name="leftMargin">
+       <number>16</number>
+      </property>
+      <property name="topMargin">
+       <number>16</number>
+      </property>
+      <property name="rightMargin">
+       <number>16</number>
+      </property>
+      <property name="bottomMargin">
+       <number>16</number>
+      </property>
+      <property name="spacing">
+       <number>12</number>
+      </property>
       <item>
-       <widget class="QLineEdit" name="proxyAddrEdit">
-        <property name="sizePolicy">
-         <sizepolicy hsizetype="Preferred" vsizetype="Fixed">
-          <horstretch>0</horstretch>
-          <verstretch>0</verstretch>
-         </sizepolicy>
+       <widget class="QLabel" name="proxyAddrBoxHeading">
+        <property name="text">
+         <string>Proxy server</string>
         </property>
-        <property name="minimumSize">
-         <size>
-          <width>300</width>
-          <height>0</height>
-         </size>
-        </property>
-        <property name="placeholderText">
-         <string notr="true">127.0.0.1</string>
+        <property stdset="0" name="connectionHeading">
+         <bool>true</bool>
         </property>
        </widget>
       </item>
       <item>
-       <widget class="QSpinBox" name="proxyPortEdit">
-        <property name="alignment">
-         <set>Qt::AlignRight|Qt::AlignTrailing|Qt::AlignVCenter</set>
+       <layout class="QVBoxLayout" name="serverAddress">
+        <property name="leftMargin">
+         <number>0</number>
         </property>
-        <property name="buttonSymbols">
-         <enum>QAbstractSpinBox::PlusMinus</enum>
+        <property name="topMargin">
+         <number>0</number>
         </property>
-        <property name="maximum">
-         <number>65535</number>
+        <property name="rightMargin">
+         <number>0</number>
         </property>
-        <property name="value">
-         <number>8080</number>
+        <property name="bottomMargin">
+         <number>0</number>
         </property>
-       </widget>
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="serverAddressLabel">
+          <property name="text">
+           <string>&amp;Server address</string>
+          </property>
+          <property name="buddy">
+           <cstring>proxyAddrEdit</cstring>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLineEdit" name="proxyAddrEdit">
+          <property name="placeholderText">
+           <string>127.0.0.1</string>
+          </property>
+         </widget>
+        </item>
+       </layout>
       </item>
       <item>
-       <spacer name="horizontalSpacer">
-        <property name="orientation">
-         <enum>Qt::Horizontal</enum>
+       <layout class="QVBoxLayout" name="port">
+        <property name="leftMargin">
+         <number>0</number>
         </property>
-        <property name="sizeHint" stdset="0">
-         <size>
-          <width>40</width>
-          <height>20</height>
-         </size>
+        <property name="topMargin">
+         <number>0</number>
         </property>
-       </spacer>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="portLabel">
+          <property name="text">
+           <string>&amp;Port</string>
+          </property>
+          <property name="buddy">
+           <cstring>proxyPortEdit</cstring>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QSpinBox" name="proxyPortEdit">
+          <property name="maximum">
+           <number>65535</number>
+          </property>
+          <property name="value">
+           <number>8080</number>
+          </property>
+         </widget>
+        </item>
+       </layout>
       </item>
      </layout>
     </widget>
    </item>
    <item>
-    <widget class="QGroupBox" name="proxyAuthBox">
-     <property name="title">
-      <string>Authentication</string>
+    <widget class="QFrame" name="proxyAuthBox">
+     <property stdset="0" name="preferenceSurface">
+      <bool>true</bool>
      </property>
-     <layout class="QGridLayout" name="gridLayout">
-      <item row="0" column="0">
-       <widget class="QLabel" name="proxyUsernameLabel">
+     <layout class="QVBoxLayout" name="proxyAuthBoxLayout">
+      <property name="leftMargin">
+       <number>16</number>
+      </property>
+      <property name="topMargin">
+       <number>16</number>
+      </property>
+      <property name="rightMargin">
+       <number>16</number>
+      </property>
+      <property name="bottomMargin">
+       <number>16</number>
+      </property>
+      <property name="spacing">
+       <number>12</number>
+      </property>
+      <item>
+       <widget class="QLabel" name="proxyAuthBoxHeading">
         <property name="text">
-         <string>&amp;Username:</string>
+         <string>Authentication</string>
         </property>
-        <property name="buddy">
-         <cstring>proxyUserEdit</cstring>
+        <property stdset="0" name="connectionHeading">
+         <bool>true</bool>
         </property>
        </widget>
       </item>
-      <item row="0" column="1">
-       <widget class="QLineEdit" name="proxyUserEdit"/>
-      </item>
-      <item row="1" column="0">
-       <widget class="QLabel" name="proxyPasswordLabel">
+      <item>
+       <widget class="QLabel" name="proxyAuthBoxHint">
         <property name="text">
-         <string>&amp;Password:</string>
+         <string>Fill in these fields only if your proxy requires a username and password.</string>
         </property>
-        <property name="buddy">
-         <cstring>proxyPassEdit</cstring>
+        <property stdset="0" name="connectionDetail">
+         <bool>true</bool>
         </property>
-       </widget>
-      </item>
-      <item row="1" column="1">
-       <widget class="QLineEdit" name="proxyPassEdit">
-        <property name="echoMode">
-         <enum>QLineEdit::Password</enum>
+        <property name="wordWrap">
+         <bool>true</bool>
         </property>
        </widget>
       </item>
-      <item row="2" column="0" colspan="2">
+      <item>
+       <layout class="QVBoxLayout" name="username">
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="usernameLabel">
+          <property name="text">
+           <string>&amp;Username</string>
+          </property>
+          <property name="buddy">
+           <cstring>proxyUserEdit</cstring>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLineEdit" name="proxyUserEdit" />
+        </item>
+       </layout>
+      </item>
+      <item>
+       <layout class="QVBoxLayout" name="password">
+        <property name="leftMargin">
+         <number>0</number>
+        </property>
+        <property name="topMargin">
+         <number>0</number>
+        </property>
+        <property name="rightMargin">
+         <number>0</number>
+        </property>
+        <property name="bottomMargin">
+         <number>0</number>
+        </property>
+        <property name="spacing">
+         <number>6</number>
+        </property>
+        <item>
+         <widget class="QLabel" name="passwordLabel">
+          <property name="text">
+           <string>Pass&amp;word</string>
+          </property>
+          <property name="buddy">
+           <cstring>proxyPassEdit</cstring>
+          </property>
+          <property name="wordWrap">
+           <bool>true</bool>
+          </property>
+         </widget>
+        </item>
+        <item>
+         <widget class="QLineEdit" name="proxyPassEdit">
+          <property name="echoMode">
+           <enum>QLineEdit::Password</enum>
+          </property>
+         </widget>
+        </item>
+       </layout>
+      </item>
+      <item>
        <widget class="QLabel" name="proxyPlainTextWarningLabel">
         <property name="text">
-         <string>Note: Proxy username and password are stored in plain text inside the launcher's configuration file!</string>
+         <string>Embervale saves these credentials as plain text in its configuration file.</string>
+        </property>
+        <property stdset="0" name="connectionDetail">
+         <bool>true</bool>
         </property>
         <property name="wordWrap">
          <bool>true</bool>
@@ -198,33 +374,33 @@
     </widget>
    </item>
    <item>
-    <spacer name="verticalSpacer">
+    <spacer name="pageEnd">
      <property name="orientation">
       <enum>Qt::Vertical</enum>
      </property>
-     <property name="sizeHint" stdset="0">
+     <property stdset="0" name="sizeHint">
       <size>
-       <width>20</width>
-       <height>40</height>
+       <width>16</width>
+       <height>16</height>
       </size>
      </property>
     </spacer>
    </item>
   </layout>
  </widget>
+ <buttongroups>
+  <buttongroup name="proxyGroup" />
+ </buttongroups>
  <tabstops>
   <tabstop>proxyDefaultBtn</tabstop>
   <tabstop>proxyNoneBtn</tabstop>
-  <tabstop>proxySOCKS5Btn</tabstop>
   <tabstop>proxyHTTPBtn</tabstop>
+  <tabstop>proxySOCKS5Btn</tabstop>
   <tabstop>proxyAddrEdit</tabstop>
   <tabstop>proxyPortEdit</tabstop>
   <tabstop>proxyUserEdit</tabstop>
   <tabstop>proxyPassEdit</tabstop>
  </tabstops>
- <resources/>
- <connections/>
- <buttongroups>
-  <buttongroup name="proxyGroup"/>
- </buttongroups>
+ <resources />
+ <connections />
 </ui>

@@ -36,7 +36,7 @@
      </property>
      <widget class="QWidget" name="general">
       <attribute name="title">
-       <string>General</string>
+       <string>Runtime defaults</string>
       </attribute>
       <layout class="QVBoxLayout" name="verticalLayout_2">
        <item>
@@ -77,22 +77,32 @@
      </widget>
      <widget class="QWidget" name="management">
       <attribute name="title">
-       <string>Installations</string>
+       <string>Installed runtimes</string>
       </attribute>
       <layout class="QVBoxLayout" name="verticalLayout_3">
+       <item>
+        <widget class="VersionSelectWidget" name="managedJavaList" native="true">
+         <property name="sizePolicy">
+          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
+           <horstretch>0</horstretch>
+           <verstretch>0</verstretch>
+          </sizepolicy>
+         </property>
+        </widget>
+       </item>
        <item>
         <layout class="QHBoxLayout" name="horizontalLayout">
          <item>
           <widget class="QPushButton" name="downloadJavaButton">
            <property name="text">
-            <string>Download</string>
+            <string>Get Java</string>
            </property>
           </widget>
          </item>
          <item>
           <widget class="QPushButton" name="removeJavaButton">
            <property name="text">
-            <string>Remove</string>
+            <string>Remove runtime</string>
            </property>
           </widget>
          </item>
@@ -112,21 +122,11 @@
          <item>
           <widget class="QPushButton" name="refreshJavaButton">
            <property name="text">
-            <string>Refresh</string>
+            <string>Refresh list</string>
            </property>
           </widget>
          </item>
         </layout>
-       </item>
-       <item>
-        <widget class="VersionSelectWidget" name="managedJavaList" native="true">
-         <property name="sizePolicy">
-          <sizepolicy hsizetype="Expanding" vsizetype="Expanding">
-           <horstretch>0</horstretch>
-           <verstretch>0</verstretch>
-          </sizepolicy>
-         </property>
-        </widget>
        </item>
       </layout>
      </widget>

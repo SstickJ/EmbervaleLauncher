@@ -37,13 +37,11 @@
  */
 
 #include "APIPage.h"
+#include "ConnectionPageStyle.h"
 #include "ui_APIPage.h"
 
-#include <QFileDialog>
 #include <QMessageBox>
 #include <QRegularExpression>
-#include <QStandardPaths>
-#include <QTabBar>
 #include <QUuid>
 #include <QValidator>
 #include <QVariant>
@@ -52,7 +50,6 @@
 #include "BuildConfig.h"
 #include "net/PasteUpload.h"
 #include "settings/SettingsObject.h"
-#include "tools/BaseProfiler.h"
 
 APIPage::APIPage(QWidget* parent) : QWidget(parent), ui(new Ui::APIPage)
 {
@@ -62,6 +59,13 @@ APIPage::APIPage(QWidget* parent) : QWidget(parent), ui(new Ui::APIPage)
 
     static const QRegularExpression s_validUrlRegExp("https?://.+");
     ui->setupUi(this);
+    setStyleSheet(connectionPageStyle());
+    ui->advancedConnectionSettings->hide();
+    ui->advancedConnections->setIcon(QIcon(":/backgrounds/chevron-side.svg"));
+    connect(ui->advancedConnections, &QToolButton::toggled, this, [this](bool expanded) {
+        ui->advancedConnectionSettings->setVisible(expanded);
+        ui->advancedConnections->setIcon(QIcon(expanded ? ":/backgrounds/chevron-down.svg" : ":/backgrounds/chevron-side.svg"));
+    });
 
     for (auto pasteType : comboBoxEntries) {
         ui->pasteTypeComboBox->addItem(PasteUpload::Type(pasteType).toString(), pasteType);

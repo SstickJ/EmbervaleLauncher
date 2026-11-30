@@ -46,6 +46,7 @@
 #include <QDir>
 #include <QFileDialog>
 #include <QMessageBox>
+#include <QLabel>
 #include <QStringListModel>
 #include <QTabBar>
 
@@ -61,6 +62,21 @@
 JavaPage::JavaPage(QWidget* parent) : QWidget(parent), ui(new Ui::JavaPage)
 {
     ui->setupUi(this);
+    ui->tabWidget->setDocumentMode(true);
+    ui->generalScrollArea->setFrameShape(QFrame::NoFrame);
+    ui->verticalLayout->setContentsMargins(0, 0, 0, 0);
+    ui->verticalLayout_2->setContentsMargins(0, 12, 0, 0);
+    ui->verticalLayout_3->setContentsMargins(0, 12, 0, 0);
+    ui->verticalLayout_3->setSpacing(12);
+
+    auto* inventoryTitle = new QLabel(tr("Java installed by Embervale"), ui->management);
+    inventoryTitle->setObjectName("javaInventoryTitle");
+    inventoryTitle->setStyleSheet("font-size: 17px; font-weight: 700;");
+    ui->verticalLayout_3->insertWidget(0, inventoryTitle);
+
+    ui->removeJavaButton->setEnabled(false);
+    connect(ui->managedJavaList, &VersionSelectWidget::selectedVersionChanged, this,
+            [this](const BaseVersion::Ptr& version) { ui->removeJavaButton->setEnabled(bool(version)); });
 
     if (BuildConfig.JAVA_DOWNLOADER_ENABLED) {
         ui->managedJavaList->initialize(new JavaInstallList(this, true));
@@ -80,6 +96,9 @@ JavaPage::~JavaPage()
 void JavaPage::retranslate()
 {
     ui->retranslateUi(this);
+    if (auto* title = findChild<QLabel*>("javaInventoryTitle")) {
+        title->setText(tr("Java installed by Embervale"));
+    }
 }
 
 bool JavaPage::apply()

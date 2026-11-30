@@ -12,7 +12,7 @@ Browse modpacks shows pack cards and opens details when you select a result. Exp
 | **Build** | Create a vanilla or modded instance, choose a Minecraft version and loader, or import an archive or FTB App instance. |
 | **Discover** | Pick a catalog, search for a modpack, and open its details to choose a release before adding it to the library. |
 | **Manage instance → All sections** | Change the runtime and loaders, manage mods and packs, work with worlds and servers, and view live or saved logs. |
-| **Preferences** | Search for launcher settings, Java runtimes, game defaults, appearance, player accounts, or service connections. |
+| **Preferences** | Search the category directory. Set game and Java defaults, manage player accounts and service connections, find a display language, and configure storage, appearance, external tools, or the network. Advanced Java and service options open on demand. |
 | **Locations, Commands, and What’s new** | Open launcher folders, find secondary commands, and read Embervale releases. |
 
 ## Run on Windows

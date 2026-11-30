@@ -36,6 +36,7 @@
  */
 
 #include "MinecraftSettingsWidget.h"
+#include "PreferenceSection.h"
 #include "modplatform/ModIndex.h"
 #include "ui_MinecraftSettingsWidget.h"
 
@@ -52,6 +53,42 @@ MinecraftSettingsWidget::MinecraftSettingsWidget(MinecraftInstance* instance, QW
     : QWidget(parent), m_instance(instance), m_ui(new Ui::MinecraftSettingsWidget)
 {
     m_ui->setupUi(this);
+    setStyleSheet(QStringLiteral(R"(
+        #MinecraftSettingsWidget[instanceOverrides="true"] QGroupBox {
+            background: palette(base);
+            border: 1px solid palette(mid);
+            border-radius: 12px;
+            margin-top: 12px;
+            padding: 10px 4px 4px;
+        }
+        #MinecraftSettingsWidget[instanceOverrides="true"] QGroupBox::title {
+            background: palette(window);
+            color: palette(window-text);
+            subcontrol-origin: margin;
+            left: 14px;
+            padding: 0 6px;
+            font-weight: 700;
+        }
+        #MinecraftSettingsWidget QLabel#maximizedWarning { color: palette(placeholder-text); }
+    )"));
+    setProperty("instanceOverrides", m_instance != nullptr);
+    m_ui->settingsTabs->setDocumentMode(true);
+    m_ui->verticalLayout->setContentsMargins(0, 0, 0, 0);
+    m_ui->verticalLayout_3->setContentsMargins(0, 12, 0, 0);
+    m_ui->verticalLayout_8->setContentsMargins(0, 12, 0, 0);
+    m_ui->verticalLayout_5->setContentsMargins(0, 0, 8, 0);
+    m_ui->verticalLayout_5->setSpacing(16);
+    m_ui->verticalLayout_7->setContentsMargins(0, 0, 8, 0);
+    m_ui->verticalLayout_7->setSpacing(16);
+    m_ui->scrollArea->setFrameShape(QFrame::NoFrame);
+    for (auto* group : { m_ui->windowSizeGroupBox, m_ui->consoleSettingsBox, m_ui->gameTimeGroupBox, m_ui->globalDataPacksGroupBox,
+                         m_ui->instanceAccountGroupBox, m_ui->serverJoinGroupBox, m_ui->loaderGroup, m_ui->latestMCVersionGroupBox,
+                         m_ui->legacySettingsGroupBox, m_ui->nativeWorkaroundsGroupBox, m_ui->perfomanceGroupBox }) {
+        group->layout()->setContentsMargins(16, 16, 16, 16);
+        group->layout()->setSpacing(10);
+    }
+    m_ui->maximizedWarning->setWordWrap(true);
+    m_ui->maximizedWarning->setText(tr("Some versions approximate a maximized window using your display size."));
 
     if (m_instance == nullptr) {
         m_ui->settingsTabs->removeTab(1);
@@ -63,6 +100,10 @@ MinecraftSettingsWidget::MinecraftSettingsWidget(MinecraftInstance* instance, QW
         m_ui->loaderGroup->hide();
         m_ui->countGameTime->hide();
         m_ui->latestMCVersionGroupBox->hide();
+        for (auto* group : { m_ui->windowSizeGroupBox, m_ui->consoleSettingsBox, m_ui->gameTimeGroupBox,
+                             m_ui->legacySettingsGroupBox, m_ui->nativeWorkaroundsGroupBox }) {
+            PreferenceSection::wrap(group);
+        }
     } else {
         m_javaSettings = new JavaSettingsWidget(m_instance, this);
         m_ui->javaScrollArea->setWidget(m_javaSettings);
@@ -72,9 +113,7 @@ MinecraftSettingsWidget::MinecraftSettingsWidget(MinecraftInstance* instance, QW
         m_ui->showGlobalGameTime->hide();
         m_ui->showGameTimeWithoutDays->hide();
 
-        m_ui->maximizedWarning->setText(
-            tr("<span style=\" font-weight:600; color:#f5c211;\">Warning</span><span style=\" color:#f5c211;\">: The maximized option is "
-               "not fully supported on this Minecraft version.</span>"));
+        m_ui->maximizedWarning->setText(tr("This Minecraft version may open near full size instead of maximizing."));
 
         m_ui->consoleSettingsBox->setCheckable(true);
         m_ui->windowSizeGroupBox->setCheckable(true);

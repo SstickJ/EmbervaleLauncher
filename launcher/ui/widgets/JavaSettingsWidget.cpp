@@ -36,6 +36,7 @@
  */
 
 #include "JavaSettingsWidget.h"
+#include "PreferenceSection.h"
 
 #include <QFileDialog>
 #include <QFileInfo>
@@ -59,10 +60,101 @@
 
 #include "ui_JavaSettingsWidget.h"
 
+#include "ui/themes/EmbervaleMotion.h"
+
 JavaSettingsWidget::JavaSettingsWidget(MinecraftInstance* instance, QWidget* parent)
     : QWidget(parent), m_instance(instance), m_ui(new Ui::JavaSettingsWidget)
 {
     m_ui->setupUi(this);
+    setStyleSheet(QStringLiteral(R"(
+        #JavaSettingsWidget[instanceOverrides="true"] QGroupBox {
+            background: palette(base);
+            border: 1px solid palette(mid);
+            border-radius: 12px;
+            margin-top: 12px;
+            padding: 10px 4px 4px;
+        }
+        #JavaSettingsWidget[instanceOverrides="true"] QGroupBox::title {
+            background: palette(window);
+            color: palette(window-text);
+            subcontrol-origin: margin;
+            left: 14px;
+            padding: 0 6px;
+            font-weight: 700;
+        }
+        #JavaSettingsWidget QPushButton#javaAdvancedButton {
+            background: palette(base);
+            border-color: transparent;
+            padding: 7px 14px;
+            min-height: 28px;
+            text-align: left;
+        }
+        #JavaSettingsWidget QPushButton#javaAdvancedButton:focus { border-color: palette(highlight); }
+        #JavaSettingsWidget QPushButton#javaAdvancedButton:hover { background: palette(alternate-base); }
+    )"));
+    setProperty("instanceOverrides", m_instance != nullptr);
+    m_ui->verticalLayout->setContentsMargins(0, 0, 0, 0);
+    m_ui->verticalLayout->setSpacing(16);
+    for (auto* group : { m_ui->javaInstallationGroupBox, m_ui->memoryGroupBox, m_ui->javaArgumentsGroupBox, m_ui->pinnedJavaGroupBox }) {
+        group->layout()->setContentsMargins(16, 16, 16, 16);
+        group->layout()->setSpacing(10);
+    }
+
+    if (!m_instance) {
+        // Runtime automation and memory stay in the main flow. Move managed pins and compatibility switches
+        // into a shared disclosure without changing their settings or signal connections.
+        auto* installation = m_ui->gridLayout_2;
+        for (QWidget* field : { static_cast<QWidget*>(m_ui->autodetectJavaCheckBox), static_cast<QWidget*>(m_ui->autodownloadJavaCheckBox),
+                                static_cast<QWidget*>(m_ui->skipCompatibilityCheckBox), static_cast<QWidget*>(m_ui->skipWizardCheckBox),
+                                static_cast<QWidget*>(m_ui->pinnedJavaGroupBox) }) {
+            installation->removeWidget(field);
+        }
+        installation->addWidget(m_ui->autodetectJavaCheckBox, 0, 0);
+        installation->addWidget(m_ui->autodownloadJavaCheckBox, 1, 0);
+        installation->removeWidget(m_ui->label_4);
+        installation->removeWidget(m_ui->javaPathTextBox);
+        installation->addWidget(m_ui->label_4, 3, 0);
+        installation->addWidget(m_ui->javaPathTextBox, 4, 0);
+        m_ui->horizontalLayout->removeWidget(m_ui->javaDetectBtn);
+        m_ui->horizontalLayout->removeWidget(m_ui->javaBrowseBtn);
+        auto* executableActions = new QHBoxLayout;
+        executableActions->addWidget(m_ui->javaDetectBtn);
+        executableActions->addWidget(m_ui->javaBrowseBtn);
+        executableActions->addStretch();
+        installation->addLayout(executableActions, 6, 0);
+
+        auto* advanced = new QWidget(this);
+        advanced->setObjectName("javaAdvancedOptions");
+        auto* advancedLayout = new QVBoxLayout(advanced);
+        advancedLayout->setContentsMargins(0, 0, 0, 0);
+        advancedLayout->setSpacing(12);
+        advancedLayout->addWidget(m_ui->pinnedJavaGroupBox);
+        advancedLayout->addWidget(m_ui->skipCompatibilityCheckBox);
+        advancedLayout->addWidget(m_ui->skipWizardCheckBox);
+        m_ui->verticalLayout->removeWidget(m_ui->javaArgumentsGroupBox);
+        advancedLayout->addWidget(m_ui->javaArgumentsGroupBox);
+        PreferenceSection::wrap(m_ui->javaInstallationGroupBox);
+        PreferenceSection::wrap(m_ui->memoryGroupBox);
+        PreferenceSection::wrap(m_ui->pinnedJavaGroupBox);
+        PreferenceSection::wrap(m_ui->javaArgumentsGroupBox);
+        advanced->hide();
+
+        auto* disclosure = new QPushButton(tr("Advanced Java options"), this);
+        disclosure->setObjectName("javaAdvancedButton");
+        disclosure->setCheckable(true);
+        disclosure->setIcon(QIcon(":/backgrounds/chevron-down.svg"));
+        m_ui->verticalLayout->insertWidget(2, disclosure);
+        m_ui->verticalLayout->insertWidget(3, advanced);
+        m_ui->verticalLayout->addStretch();
+        connect(disclosure, &QPushButton::toggled, this, [disclosure, advanced](bool open) {
+            advanced->setVisible(open);
+            disclosure->setIcon(QIcon(open ? ":/backgrounds/chevron-up.svg" : ":/backgrounds/chevron-down.svg"));
+            if (open) {
+                EmbervaleMotion::reveal(advanced);
+            }
+        });
+    }
+
 
     if (m_instance == nullptr) {
         m_ui->javaDownloadBtn->hide();

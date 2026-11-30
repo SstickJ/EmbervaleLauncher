@@ -258,17 +258,11 @@ void AppearanceWidget::updateConsolePreview()
 
     print(QString("%1 version: %2\n").arg(BuildConfig.LAUNCHER_DISPLAYNAME, BuildConfig.printableVersionString()), MessageLevel::Launcher);
 
-    QDate today = QDate::currentDate();
-
-    if (today.month() == 10 && today.day() == 31)
-        print(tr("[ERROR] OOoooOOOoooo! A spooky error!"), MessageLevel::Error);
-    else
-        print(tr("[ERROR] A spooky error!"), MessageLevel::Error);
-
-    print(tr("[INFO] A harmless message..."), MessageLevel::Info);
-    print(tr("[WARN] A not so spooky warning."), MessageLevel::Warning);
-    print(tr("[DEBUG] A secret debugging message..."), MessageLevel::Debug);
-    print(tr("[FATAL] A terrifying fatal error!"), MessageLevel::Fatal);
+    print(tr("[INFO] Preparing Minecraft"), MessageLevel::Info);
+    print(tr("[DEBUG] Checking downloaded game files"), MessageLevel::Debug);
+    print(tr("[WARN] Download interrupted. Retrying…"), MessageLevel::Warning);
+    print(tr("[ERROR] Could not download a required game file"), MessageLevel::Error);
+    print(tr("[FATAL] Launch stopped"), MessageLevel::Fatal);
 }
 
 void AppearanceWidget::updateCatPreview()

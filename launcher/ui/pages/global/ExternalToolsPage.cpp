@@ -41,6 +41,8 @@
 #include <QMessageBox>
 #include <QStandardPaths>
 #include <QTabBar>
+#include <QHBoxLayout>
+#include "ui/widgets/PreferenceSection.h"
 
 #include <FileSystem.h>
 #include <QTreeWidgetItem>
@@ -53,6 +55,53 @@
 ExternalToolsPage::ExternalToolsPage(QWidget* parent) : QWidget(parent), m_ui(new Ui::ExternalToolsPage)
 {
     m_ui->setupUi(this);
+    m_ui->scrollArea->setFrameShape(QFrame::NoFrame);
+    auto* sections = m_ui->verticalLayout_3;
+    sections->setContentsMargins(0, 0, 8, 0);
+    sections->setSpacing(16);
+    for (auto* oldPanel : { m_ui->editorsBox, m_ui->profilersBox, m_ui->worldToolsBox }) {
+        sections->removeWidget(oldPanel);
+        oldPanel->hide();
+    }
+    auto* trailingSpace = sections->takeAt(sections->count() - 1);
+    delete trailingSpace;
+
+    const auto commandRow = [](QVBoxLayout* card, QLineEdit* input, QPushButton* browse, QPushButton* check = nullptr) {
+        auto* row = new QHBoxLayout;
+        row->setSpacing(8);
+        row->addWidget(input, 1);
+        row->addWidget(browse);
+        if (check) {
+            row->addWidget(check);
+        }
+        card->addLayout(row);
+    };
+    auto* editor = PreferenceSection::add(sections, tr("Component editor"));
+    commandRow(editor, m_ui->jsonEditorTextBox, m_ui->jsonEditorBrowseBtn);
+    editor->addWidget(m_ui->label_4);
+#ifndef QT_NO_ACCESSIBILITY
+    m_ui->jsonEditorTextBox->setAccessibleName(tr("Editor executable"));
+#endif
+
+    auto* profiler = PreferenceSection::add(sections, tr("Performance profilers"));
+    profiler->addWidget(m_ui->labelJsonEditor);
+    m_ui->labelJsonEditor->setWordWrap(true);
+    profiler->addWidget(m_ui->label);
+    commandRow(profiler, m_ui->jprofilerPathEdit, m_ui->jprofilerPathBtn, m_ui->jprofilerCheckBtn);
+    profiler->addWidget(m_ui->jprofilerLink);
+    profiler->addWidget(m_ui->label_2);
+    commandRow(profiler, m_ui->jvisualvmPathEdit, m_ui->jvisualvmPathBtn, m_ui->jvisualvmCheckBtn);
+    profiler->addWidget(m_ui->jvisualvmLink);
+
+    auto* worlds = PreferenceSection::add(sections, tr("World commands"));
+    worlds->addWidget(m_ui->worldToolsHint);
+    worlds->addWidget(m_ui->worldToolTree);
+    auto* actions = new QHBoxLayout;
+    actions->addStretch();
+    actions->addWidget(m_ui->worldToolRemoveBtn);
+    actions->addWidget(m_ui->worldToolAddBtn);
+    worlds->addLayout(actions);
+    sections->addStretch();
 
     m_ui->jsonEditorTextBox->setClearButtonEnabled(true);
 

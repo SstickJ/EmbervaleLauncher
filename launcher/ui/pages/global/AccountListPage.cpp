@@ -35,15 +35,18 @@
  */
 
 #include "AccountListPage.h"
+#include "ConnectionPageStyle.h"
 #include "ui/dialogs/skins/SkinManageDialog.h"
 #include "ui_AccountListPage.h"
 
+#include <QFrame>
 #include <QHBoxLayout>
 #include <QItemSelectionModel>
 #include <QLabel>
 #include <QMenu>
 #include <QPushButton>
 #include <QToolButton>
+#include <QVBoxLayout>
 
 #include <QDebug>
 
@@ -56,16 +59,40 @@
 AccountListPage::AccountListPage(QWidget* parent) : QMainWindow(parent), ui(new Ui::AccountListPage)
 {
     ui->setupUi(this);
-    auto* header = new QHBoxLayout;
-    header->setSpacing(14);
-    m_signInStatus = new QLabel(this);
+    setStyleSheet(connectionPageStyle());
+    auto* signIn = new QFrame(ui->centralwidget);
+    signIn->setProperty("preferenceSurface", true);
+    auto* signInLayout = new QVBoxLayout(signIn);
+    signInLayout->setContentsMargins(16, 16, 16, 16);
+    signInLayout->setSpacing(12);
+    auto* heading = new QLabel(signIn);
+    heading->setObjectName("accountSignInHeading");
+    heading->setProperty("connectionHeading", true);
+    signInLayout->addWidget(heading);
+
+    m_signInStatus = new QLabel(signIn);
     m_signInStatus->setWordWrap(true);
-    header->addWidget(m_signInStatus, 1);
-    m_addMicrosoft = new QPushButton(this);
+    m_signInStatus->setProperty("connectionDetail", true);
+    signInLayout->addWidget(m_signInStatus);
+
+    m_addMicrosoft = new QPushButton(signIn);
     m_addMicrosoft->setObjectName("addMicrosoftAccount");
     m_addMicrosoft->setProperty("embervalePrimary", true);
     connect(m_addMicrosoft, &QPushButton::clicked, ui->actionAddMicrosoft, &QAction::trigger);
-    header->addWidget(m_addMicrosoft, 0, Qt::AlignTop);
+    signInLayout->addWidget(m_addMicrosoft, 0, Qt::AlignLeading);
+    ui->accountsLayout->insertWidget(0, signIn);
+
+    auto* savedAccounts = new QFrame(ui->centralwidget);
+    savedAccounts->setProperty("preferenceSurface", true);
+    auto* savedAccountsLayout = new QVBoxLayout(savedAccounts);
+    savedAccountsLayout->setContentsMargins(16, 16, 16, 16);
+    savedAccountsLayout->setSpacing(12);
+    auto* accountHeader = new QHBoxLayout;
+    auto* savedHeading = new QLabel(savedAccounts);
+    savedHeading->setObjectName("savedAccountsHeading");
+    savedHeading->setProperty("connectionHeading", true);
+    accountHeader->addWidget(savedHeading, 1);
+    savedAccountsLayout->addLayout(accountHeader);
 
     m_accountActions = new QMenu(this);
     m_accountActions->addAction(ui->actionAddOffline);
@@ -78,16 +105,19 @@ AccountListPage::AccountListPage(QWidget* parent) : QMainWindow(parent), ui(new 
     m_accountActions->addAction(ui->actionMoveUp);
     m_accountActions->addAction(ui->actionMoveDown);
     m_accountActions->addAction(ui->actionRemove);
-    m_moreActions = new QToolButton(this);
+    m_moreActions = new QToolButton(savedAccounts);
     m_moreActions->setObjectName("accountActions");
     m_moreActions->setToolButtonStyle(Qt::ToolButtonTextOnly);
     m_moreActions->setPopupMode(QToolButton::InstantPopup);
     m_moreActions->setMenu(m_accountActions);
-    header->addWidget(m_moreActions, 0, Qt::AlignTop);
-    ui->accountsLayout->setSpacing(14);
-    ui->accountsLayout->insertLayout(0, header);
+    accountHeader->addWidget(m_moreActions);
+    ui->accountsLayout->removeWidget(ui->listView);
+    savedAccountsLayout->addWidget(ui->listView, 1);
+    ui->accountsLayout->setSpacing(16);
+    ui->accountsLayout->addWidget(savedAccounts, 1);
 
     ui->listView->setEmptyMode(VersionListView::String);
+    ui->listView->setMinimumHeight(176);
     ui->listView->setContextMenuPolicy(Qt::CustomContextMenu);
 
     m_accounts = APPLICATION->accounts();
@@ -126,6 +156,8 @@ AccountListPage::~AccountListPage()
 void AccountListPage::retranslate()
 {
     ui->retranslateUi(this);
+    findChild<QLabel*>("accountSignInHeading")->setText(tr("Microsoft sign-in"));
+    findChild<QLabel*>("savedAccountsHeading")->setText(tr("Saved accounts"));
     m_moreActions->setText(tr("Account actions"));
     updateSignInState();
 }

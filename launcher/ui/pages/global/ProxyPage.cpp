@@ -35,10 +35,10 @@
  */
 
 #include "ProxyPage.h"
+#include "ConnectionPageStyle.h"
 #include "ui_ProxyPage.h"
 
 #include <QButtonGroup>
-#include <QTabBar>
 
 #include "Application.h"
 #include "settings/SettingsObject.h"
@@ -46,10 +46,15 @@
 ProxyPage::ProxyPage(QWidget* parent) : QWidget(parent), ui(new Ui::ProxyPage)
 {
     ui->setupUi(this);
+    setStyleSheet(connectionPageStyle());
     loadSettings();
     updateCheckboxStuff();
 
-    connect(ui->proxyGroup, &QButtonGroup::buttonClicked, this, &ProxyPage::proxyGroupChanged);
+    connect(ui->proxyGroup, &QButtonGroup::buttonToggled, this, [this](QAbstractButton*, bool checked) {
+        if (checked) {
+            updateCheckboxStuff();
+        }
+    });
 }
 
 ProxyPage::~ProxyPage()
@@ -66,13 +71,8 @@ bool ProxyPage::apply()
 void ProxyPage::updateCheckboxStuff()
 {
     bool enableEditing = ui->proxyHTTPBtn->isChecked() || ui->proxySOCKS5Btn->isChecked();
-    ui->proxyAddrBox->setEnabled(enableEditing);
-    ui->proxyAuthBox->setEnabled(enableEditing);
-}
-
-void ProxyPage::proxyGroupChanged([[maybe_unused]] QAbstractButton* button)
-{
-    updateCheckboxStuff();
+    ui->proxyAddrBox->setVisible(enableEditing);
+    ui->proxyAuthBox->setVisible(enableEditing);
 }
 
 void ProxyPage::applySettings()

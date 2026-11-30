@@ -46,6 +46,7 @@ class QTextCharFormat;
 class SettingsObject;
 
 class QTabWidget;
+class QGroupBox;
 
 namespace Ui {
 class LauncherPage;
@@ -85,4 +86,5 @@ class LauncherPage : public QWidget, public BasePage {
    private:
     Ui::LauncherPage* ui;
     QTabWidget* m_sections = nullptr;
+    QList<QGroupBox*> m_settingCards;
 };
